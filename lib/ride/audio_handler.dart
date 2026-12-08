@@ -55,6 +55,7 @@ class RideHandler extends BaseAudioHandler {
   Duration _length = Duration.zero;
 
   bool _running = false;
+  int _session = 0;
   bool _paused = false;
   _Run? _current;
   Object? _token;
@@ -83,13 +84,15 @@ class RideHandler extends BaseAudioHandler {
     _running = true;
     _paused = false;
     _current = null;
+    _resume = Completer<void>();
     running.value = true;
     _setState(playing: true);
-    unawaited(_loop());
+    unawaited(_loop(++_session));
   }
 
-  Future<void> _loop() async {
-    while (_running) {
+  Future<void> _loop(int session) async {
+    // A stopped session's loop must not continue into a new ride.
+    while (_running && session == _session) {
       if (_paused) {
         await _resume.future;
         continue;
