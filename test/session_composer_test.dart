@@ -55,8 +55,7 @@ void play(SessionComposer c, Step s, {Grade grade = Grade.good}) {
 }
 
 List<Step> take(SessionComposer c, int n) => [
-      for (var i = 0; i < n; i++)
-        if (c.next() case final s?) s,
+      for (var i = 0; i < n; i++) ?c.next(),
     ];
 
 void main() {
