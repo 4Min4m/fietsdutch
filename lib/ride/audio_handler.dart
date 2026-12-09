@@ -64,6 +64,9 @@ class RideHandler extends BaseAudioHandler {
   /// True while a ride session is in progress (also when paused).
   final running = ValueNotifier<bool>(false);
 
+  /// The step being played, for the on-screen ride controls.
+  final current = ValueNotifier<Step?>(null);
+
   Future<void> startRide(Duration length) async {
     if (_running) return;
     final now = DateTime.now();
@@ -278,6 +281,7 @@ class RideHandler extends BaseAudioHandler {
     _interrupt();
     if (!_resume.isCompleted) _resume.complete();
     running.value = false;
+    current.value = null;
     playbackState.add(playbackState.value.copyWith(
       playing: false,
       processingState: AudioProcessingState.idle,
@@ -288,6 +292,7 @@ class RideHandler extends BaseAudioHandler {
   // ---- Notification / lock screen -------------------------------------------
 
   void _show(Step step) {
+    current.value = step;
     final row = step.row;
     final left = _length - _active.elapsed;
     mediaItem.add(MediaItem(
