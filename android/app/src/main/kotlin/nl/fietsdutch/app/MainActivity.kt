@@ -26,6 +26,10 @@ class MainActivity : AudioServiceActivity() {
                         startActivity(intent)
                         result.success(null)
                     }
+                    "openBatterySettings" -> {
+                        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

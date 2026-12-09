@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db.dart';
+import 'battery.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.db, required this.initial});
@@ -12,8 +13,29 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver {
   late Settings _s = widget.initial;
+  Future<bool> _battery = Battery.isIgnoringOptimizations();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Refresh the battery status after returning from Android's settings.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() => _battery = Battery.isIgnoringOptimizations());
+    }
+  }
 
   void _set(Settings s) {
     setState(() => _s = s);
@@ -48,6 +70,26 @@ class _SettingsPageState extends State<SettingsPage> {
             divisions: 18,
             label: '${_s.newPerDay}',
             onChanged: (v) => _set(_s.copyWith(newPerDay: v.round())),
+          ),
+          const Divider(height: 32),
+          FutureBuilder<bool>(
+            future: _battery,
+            builder: (context, snap) {
+              final free = snap.data;
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(free == true ? Icons.battery_full : Icons.battery_alert,
+                    color: free == true ? Colors.green : Colors.orange),
+                title: const Text('Battery optimisation'),
+                subtitle: Text(free == null
+                    ? '…'
+                    : free
+                        ? 'Off for FietsDutch: rides keep running with the screen locked.'
+                        : 'On: Android may stop a long ride. Tap to turn it off.'),
+                onTap: () =>
+                    free == true ? Battery.openSettings() : Battery.requestIgnoreOptimizations(),
+              );
+            },
           ),
           const Divider(height: 32),
           const Text('Audio: 50LANGUAGES / book2, CC BY-NC-ND. '
