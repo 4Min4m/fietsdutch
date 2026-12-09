@@ -6,6 +6,8 @@ import '../data/lessons_repository.dart';
 import '../ride/audio_handler.dart';
 import '../srs/scheduler.dart';
 import 'battery.dart';
+import 'lesson_page.dart';
+import 'ride_controls.dart';
 import 'settings_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -93,21 +95,28 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _startRide() async {
-    if (!await Battery.isIgnoringOptimizations() && mounted) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('Keep running with the screen off'),
-          content: const Text(
-              'Allow FietsDutch to ignore battery optimisation, so Android does not '
-              'stop a long ride while the phone is locked.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Allow')),
-          ],
-        ),
-      );
-      if (ok == true) await Battery.requestIgnoreOptimizations();
+    // Ask once; afterwards it can be changed in Settings.
+    if (!_settings.batteryAsked) {
+      final s = _settings.copyWith(batteryAsked: true);
+      setState(() => _settings = s);
+      await widget.db.saveSettings(s);
+      if (!await Battery.isIgnoringOptimizations() && mounted) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Keep running with the screen off'),
+            content: const Text(
+                'Allow FietsDutch to ignore battery optimisation, so Android does not '
+                'stop a long ride while the phone is locked. '
+                'You can change this later in Settings.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Allow')),
+            ],
+          ),
+        );
+        if (ok == true) await Battery.requestIgnoreOptimizations();
+      }
     }
     if (!widget.repo.lessons.any(widget.audio.hasLesson)) {
       if (mounted) {
@@ -170,20 +179,26 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 30, label: Text('30 min')),
-                    ButtonSegment(value: 60, label: Text('60 min')),
-                    ButtonSegment(value: 120, label: Text('120 min')),
-                  ],
-                  selected: {_settings.sessionMinutes},
-                  onSelectionChanged: (s) => _setMinutes(s.first),
+                ValueListenableBuilder<bool>(
+                  valueListenable: widget.ride.running,
+                  builder: (context, running, _) => running
+                      ? RideControls(ride: widget.ride)
+                      : SegmentedButton<int>(
+                          segments: const [
+                            ButtonSegment(value: 30, label: Text('30 min')),
+                            ButtonSegment(value: 60, label: Text('60 min')),
+                            ButtonSegment(value: 120, label: Text('120 min')),
+                          ],
+                          selected: {_settings.sessionMinutes},
+                          onSelectionChanged: (s) => _setMinutes(s.first),
+                        ),
                 ),
                 const SizedBox(height: 12),
                 Text('Learned $learned / $total rows · $due due now'),
                 const SizedBox(height: 4),
                 const Text(
-                  'Headset: 1× pause/resume · 2× easy/skip · 3× wrong (again)',
+                  'Headset: 1× pause/resume · 2× easy/skip · 3× wrong (again). '
+                  'Lock screen: ⏮ wrong · ⏯ pause · ⏭ easy.',
                   style: TextStyle(fontSize: 12),
                 ),
               ],
@@ -226,6 +241,20 @@ class _HomePageState extends State<HomePage> {
                   subtitle: Text('${l.titleFa} · ${_learned(l)}/${l.rows.length}',
                       textDirection: TextDirection.rtl, textAlign: TextAlign.left),
                   trailing: trailing,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => LessonPage(
+                        lesson: l,
+                        audio: widget.audio,
+                        rideRunning: widget.ride.running,
+                        learned: {
+                          for (final r in l.rows)
+                            if (_cards.containsKey(cardKey(r.id, CardDir.production))) r.id,
+                        },
+                      ),
+                    ),
+                  ),
                 );
               },
             ),
