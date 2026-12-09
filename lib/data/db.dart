@@ -8,16 +8,28 @@ class Settings {
     this.pauseMultiplier = 1.0,
     this.newPerDay = 18,
     this.sessionMinutes = 60,
+    this.batteryAsked = false,
   });
 
   final double pauseMultiplier;
   final int newPerDay;
   final int sessionMinutes;
 
-  Settings copyWith({double? pauseMultiplier, int? newPerDay, int? sessionMinutes}) => Settings(
+  /// The battery-optimisation question was shown once; later changes go
+  /// through Settings.
+  final bool batteryAsked;
+
+  Settings copyWith({
+    double? pauseMultiplier,
+    int? newPerDay,
+    int? sessionMinutes,
+    bool? batteryAsked,
+  }) =>
+      Settings(
         pauseMultiplier: pauseMultiplier ?? this.pauseMultiplier,
         newPerDay: newPerDay ?? this.newPerDay,
         sessionMinutes: sessionMinutes ?? this.sessionMinutes,
+        batteryAsked: batteryAsked ?? this.batteryAsked,
       );
 }
 
@@ -91,6 +103,7 @@ class AppDb {
       pauseMultiplier: double.tryParse(m['pauseMultiplier'] ?? '') ?? d.pauseMultiplier,
       newPerDay: int.tryParse(m['newPerDay'] ?? '') ?? d.newPerDay,
       sessionMinutes: int.tryParse(m['sessionMinutes'] ?? '') ?? d.sessionMinutes,
+      batteryAsked: m['batteryAsked'] == 'true',
     );
   }
 
@@ -99,6 +112,7 @@ class AppDb {
           'pauseMultiplier': '${s.pauseMultiplier}',
           'newPerDay': '${s.newPerDay}',
           'sessionMinutes': '${s.sessionMinutes}',
+          'batteryAsked': '${s.batteryAsked}',
         }.entries) {
           await t.insert('settings', {'key': e.key, 'value': e.value},
               conflictAlgorithm: ConflictAlgorithm.replace);

@@ -15,4 +15,7 @@ class Battery {
 
   static Future<void> requestIgnoreOptimizations() =>
       _ch.invokeMethod<void>('requestIgnoreBatteryOptimizations');
+
+  /// Android's list of battery-optimisation exceptions (to change it later).
+  static Future<void> openSettings() => _ch.invokeMethod<void>('openBatterySettings');
 }
