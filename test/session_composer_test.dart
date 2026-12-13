@@ -28,6 +28,7 @@ SessionComposer composer({
   Map<String, SrsCard>? cards,
   int newAllowance = 18,
   bool Function(Lesson)? available,
+  Map<String, int> mistakes = const {},
   int seed = 1,
 }) =>
     SessionComposer(
@@ -36,6 +37,7 @@ SessionComposer composer({
       isAvailable: available ?? (_) => true,
       newAllowance: newAllowance,
       clock: () => now,
+      mistakes: mistakes,
       random: Random(seed),
     );
 
@@ -191,5 +193,36 @@ void main() {
     final c2 = composer(
         lessons: lessons, cards: cards, newAllowance: 0, available: (l) => l.number == 1);
     expect(c2.next(), isNull);
+  });
+
+  test('weak items (2+ recent mistakes) get their own block after the warm-up', () {
+    final lessons = makeLessons(2);
+    final cards = <String, SrsCard>{
+      // Not due: reviewed with Easy just now.
+      for (final r in lessons[0].rows)
+        cardKey(r.id, CardDir.production):
+            srs.review(srs.newCard(r.id, CardDir.production, now), Grade.easy, now),
+    };
+    // One due card for the warm-up.
+    cards[cardKey('L1-0', CardDir.recognition)] =
+        srs.newCard('L1-0', CardDir.recognition, now.subtract(const Duration(days: 1)));
+    final c = composer(lessons: lessons, cards: cards, mistakes: {
+      cardKey('L1-5', CardDir.production): 2,
+      cardKey('L1-7', CardDir.production): 4,
+      cardKey('L1-9', CardDir.production): 1, // only one mistake: not weak
+      cardKey('L2-0', CardDir.production): 3, // no card: ignored
+    });
+    final steps = take(c, 6);
+    expect(steps[0].earcon, Earcon.review);
+    expect(steps[1].kind, StepKind.listen);
+    expect(steps[2].earcon, Earcon.weak);
+    expect(steps.sublist(3, 5).map((s) => s.row!.id).toList(), ['L1-7', 'L1-5']);
+    expect(steps.sublist(3, 5).map((s) => s.kind), everyElement(StepKind.recall));
+    expect(steps[5].earcon, Earcon.lesson);
+  });
+
+  test('no weak block without repeated mistakes', () {
+    final c = composer(lessons: makeLessons(1), mistakes: {'L1-0:p': 1});
+    expect(c.next()!.earcon, Earcon.lesson);
   });
 }

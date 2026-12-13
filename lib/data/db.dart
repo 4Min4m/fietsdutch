@@ -9,6 +9,7 @@ class Settings {
     this.newPerDay = 18,
     this.sessionMinutes = 60,
     this.batteryAsked = false,
+    this.speechCheck = false,
   });
 
   final double pauseMultiplier;
@@ -19,17 +20,22 @@ class Settings {
   /// through Settings.
   final bool batteryAsked;
 
+  /// Listen to the answer in Recall steps and grade it (Phase 2).
+  final bool speechCheck;
+
   Settings copyWith({
     double? pauseMultiplier,
     int? newPerDay,
     int? sessionMinutes,
     bool? batteryAsked,
+    bool? speechCheck,
   }) =>
       Settings(
         pauseMultiplier: pauseMultiplier ?? this.pauseMultiplier,
         newPerDay: newPerDay ?? this.newPerDay,
         sessionMinutes: sessionMinutes ?? this.sessionMinutes,
         batteryAsked: batteryAsked ?? this.batteryAsked,
+        speechCheck: speechCheck ?? this.speechCheck,
       );
 }
 
@@ -42,7 +48,10 @@ class AppDb {
   static Future<AppDb> open() async {
     final db = await openDatabase(
       p.join(await getDatabasesPath(), 'fietsdutch.db'),
-      version: 1,
+      version: 2,
+      onUpgrade: (db, from, _) async {
+        if (from < 2) await _addSpeechColumns(db);
+      },
       onCreate: (db, _) async {
         await db.execute('''
           CREATE TABLE cards (
@@ -65,9 +74,16 @@ class AppDb {
             reviewed_at INTEGER NOT NULL
           )''');
         await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+        await _addSpeechColumns(db);
       },
     );
     return AppDb(db);
+  }
+
+  /// v2: what the speech check heard and its similarity score.
+  static Future<void> _addSpeechColumns(Database db) async {
+    await db.execute('ALTER TABLE review_log ADD COLUMN heard TEXT');
+    await db.execute('ALTER TABLE review_log ADD COLUMN score REAL');
   }
 
   Future<Map<String, SrsCard>> loadCards() async {
@@ -78,11 +94,24 @@ class AppDb {
   Future<void> saveCard(SrsCard c) =>
       _db.insert('cards', c.toDbRow(), conflictAlgorithm: ConflictAlgorithm.replace);
 
-  Future<void> logReview(String key, Grade grade, DateTime at) => _db.insert('review_log', {
+  Future<void> logReview(String key, Grade grade, DateTime at, {String? heard, double? score}) =>
+      _db.insert('review_log', {
         'card_key': key,
         'grade': grade.index,
         'reviewed_at': at.millisecondsSinceEpoch,
+        'heard': heard,
+        'score': score,
       });
+
+  /// Mistakes (grade Again) per card since [since].
+  Future<Map<String, int>> mistakeCounts(DateTime since) async {
+    final rows = await _db.rawQuery(
+      'SELECT card_key, COUNT(*) AS n FROM review_log '
+      'WHERE grade = ? AND reviewed_at >= ? GROUP BY card_key',
+      [Grade.again.index, since.millisecondsSinceEpoch],
+    );
+    return {for (final r in rows) r['card_key'] as String: r['n'] as int};
+  }
 
   /// Rows (production cards) introduced since local midnight.
   Future<int> introducedToday(DateTime now) async {
@@ -104,6 +133,7 @@ class AppDb {
       newPerDay: int.tryParse(m['newPerDay'] ?? '') ?? d.newPerDay,
       sessionMinutes: int.tryParse(m['sessionMinutes'] ?? '') ?? d.sessionMinutes,
       batteryAsked: m['batteryAsked'] == 'true',
+      speechCheck: m['speechCheck'] == 'true',
     );
   }
 
@@ -113,6 +143,7 @@ class AppDb {
           'newPerDay': '${s.newPerDay}',
           'sessionMinutes': '${s.sessionMinutes}',
           'batteryAsked': '${s.batteryAsked}',
+          'speechCheck': '${s.speechCheck}',
         }.entries) {
           await t.insert('settings', {'key': e.key, 'value': e.value},
               conflictAlgorithm: ConflictAlgorithm.replace);

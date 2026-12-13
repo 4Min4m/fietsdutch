@@ -1,8 +1,9 @@
 import 'package:fsrs/fsrs.dart' as fsrs;
 
 /// Grades used in Ride mode. Silence = good, double press = easy,
-/// triple press = again.
-enum Grade { again, good, easy }
+/// triple press = again; the speech check gives hard for "almost".
+/// (Order is stored in the review log: only append.)
+enum Grade { again, good, easy, hard }
 
 /// Each sentence has two cards: production (fa→nl, Recall steps) and
 /// recognition (nl→fa, Listen steps).
@@ -89,6 +90,7 @@ class SrsScheduler {
 
   static fsrs.Rating _rating(Grade g) => switch (g) {
         Grade.again => fsrs.Rating.again,
+        Grade.hard => fsrs.Rating.hard,
         Grade.good => fsrs.Rating.good,
         Grade.easy => fsrs.Rating.easy,
       };

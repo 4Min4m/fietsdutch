@@ -34,6 +34,12 @@ EARCONS = {
     "lesson": tone(523, 110) + tone(659, 110) + tone(784, 180),
     # review block
     "review": tone(659, 120) + gap(60) + tone(659, 120),
+    # speech check: heard correctly (bright, rising)
+    "correct": tone(880, 80) + tone(1319, 140),
+    # speech check: almost (same pitch twice, mid)
+    "almost": tone(698, 90) + gap(50) + tone(698, 90),
+    # weak-items block (three low notes)
+    "weak": tone(392, 110) + gap(40) + tone(392, 110) + gap(40) + tone(330, 180),
     # end of session
     "end": tone(784, 150) + tone(659, 150) + tone(523, 300),
 }
