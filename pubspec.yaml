@@ -39,6 +39,7 @@ dependencies:
   http: ^1.6.0
   fsrs: ^2.0.1
   path: ^1.9.1
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:

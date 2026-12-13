@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db.dart';
+import '../speech/speech_check.dart';
 import 'battery.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -70,6 +71,27 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
             divisions: 18,
             label: '${_s.newPerDay}',
             onChanged: (v) => _set(_s.copyWith(newPerDay: v.round())),
+          ),
+          const Divider(height: 32),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Speech check (beta)'),
+            subtitle: const Text(
+                'In Recall steps the app listens to your Dutch answer and grades it '
+                '(high tone = correct, double tone = almost). Turn off in strong wind. '
+                'Buttons still override.'),
+            value: _s.speechCheck,
+            onChanged: (on) async {
+              if (on && !await SpeechCheck().init()) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Speech recognition is not available or the '
+                          'microphone permission was refused.')));
+                }
+                return;
+              }
+              _set(_s.copyWith(speechCheck: on));
+            },
           ),
           const Divider(height: 32),
           FutureBuilder<bool>(

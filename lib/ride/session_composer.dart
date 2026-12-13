@@ -10,6 +10,7 @@ import 'steps.dart';
 /// 1. Warm-up: due reviews (max ~10 min).
 /// 2. New material: next unlearned rows (up to the daily allowance) as Learn
 ///    steps in triplets, each triplet followed by Recall steps of that triplet.
+/// 1b. Weak items: cards with repeated mistakes in the last weeks (Phase 2).
 /// 3. Interleaved review: due items + today's new items (Recall and Listen).
 /// 4. Repeat 2–3 until the session ends.
 ///
@@ -23,6 +24,7 @@ class SessionComposer {
     required this.isAvailable,
     required int newAllowance,
     required this.clock,
+    this.mistakes = const {},
     Random? random,
   })  : _newLeft = newAllowance,
         _rnd = random ?? Random();
@@ -35,10 +37,14 @@ class SessionComposer {
   /// Whether the audio of a lesson is on the device.
   final bool Function(Lesson) isAvailable;
   final DateTime Function() clock;
+
+  /// Recent mistakes (grade Again) per card key, for the weak-items block.
+  final Map<String, int> mistakes;
   final Random _rnd;
 
   int _newLeft;
   bool _warmupDone = false;
+  bool _weakDone = false;
   bool _lastWasNew = false;
   final List<Step> _queue = [];
   final List<LessonRow> _sessionNew = [];
@@ -51,6 +57,8 @@ class SessionComposer {
   static const _estListen = Duration(seconds: 8);
   static const interleavedSize = 15;
   static const _recentWindow = 6;
+  static const weakMinMistakes = 2;
+  static const weakBlockSize = 8;
 
   int get newLeft => _newLeft;
   List<Step> get queue => List.unmodifiable(_queue);
@@ -80,6 +88,14 @@ class SessionComposer {
     if (!_warmupDone) {
       _warmupDone = true;
       final w = _warmup();
+      if (w.isNotEmpty) {
+        _queue.addAll(w);
+        return;
+      }
+    }
+    if (!_weakDone) {
+      _weakDone = true;
+      final w = _weak();
       if (w.isNotEmpty) {
         _queue.addAll(w);
         return;
@@ -125,6 +141,26 @@ class SessionComposer {
     if (steps.isEmpty) return steps;
     steps.shuffle(_rnd);
     return [const Step.announce(Earcon.review), ...steps];
+  }
+
+  /// Cards with at least [weakMinMistakes] recent mistakes, most first.
+  List<Step> _weak() {
+    final queued = _queue.map((s) => s.cardKeyOrNull).toSet();
+    final keys = mistakes.entries
+        .where((e) =>
+            e.value >= weakMinMistakes &&
+            !queued.contains(e.key) &&
+            !_recent.contains(e.key) &&
+            cards[e.key] != null &&
+            _playable(cards[e.key]!.rowId))
+        .toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final steps = [
+      for (final e in keys.take(weakBlockSize))
+        _stepFor(cards[e.key]!, _rows[cards[e.key]!.rowId]!),
+    ];
+    if (steps.isEmpty) return steps;
+    return [const Step.announce(Earcon.weak), ...steps];
   }
 
   /// Next unlearned rows of the first lesson that still has any, limited by
