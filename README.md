@@ -6,10 +6,13 @@ Audio-first Dutch trainer for the bike commute (Flutter, Android first), built o
 ## Get the app on your phone
 
 Every push to `main` builds a release APK in GitHub Actions
-(`.github/workflows/build-apk.yml`) and attaches it to the GitHub Release tagged
-**`latest`** (the previous one is replaced):
+(`.github/workflows/build-apk.yml`) and publishes it as a GitHub Release tagged
+`v1.0.<build number>` (the previous release is removed). This link always opens the newest:
 
-`https://github.com/4Min4m/fietsdutch/releases/tag/latest` → `fietsdutch.apk`
+`https://github.com/4Min4m/fietsdutch/releases/latest` → `fietsdutch.apk`
+
+Automatic updates: add the repository URL in [Obtainium](https://github.com/ImranR98/Obtainium)
+with a read-only GitHub token (the repository is private).
 
 The repository is private, so open that link in a phone browser where you are logged
 in to GitHub. Allow "install unknown apps" for the browser the first time.
