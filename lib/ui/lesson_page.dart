@@ -13,6 +13,7 @@ class LessonPage extends StatefulWidget {
     required this.audio,
     required this.learned,
     required this.rideRunning,
+    this.mistakes = const {},
   });
 
   final Lesson lesson;
@@ -21,6 +22,9 @@ class LessonPage extends StatefulWidget {
   /// Row ids already introduced in Ride mode.
   final Set<String> learned;
   final ValueListenable<bool> rideRunning;
+
+  /// Mistakes per row id (Recall graded Again).
+  final Map<String, int> mistakes;
 
   @override
   State<LessonPage> createState() => _LessonPageState();
@@ -65,9 +69,13 @@ class _LessonPageState extends State<LessonPage> {
           }
           final r = l.rows[i - 1];
           return ListTile(
-            leading: Icon(
-              widget.learned.contains(r.id) ? Icons.check_circle : Icons.circle_outlined,
-              color: widget.learned.contains(r.id) ? Colors.green : Colors.grey,
+            leading: Badge(
+              label: Text('${widget.mistakes[r.id] ?? 0}'),
+              isLabelVisible: (widget.mistakes[r.id] ?? 0) > 0,
+              child: Icon(
+                widget.learned.contains(r.id) ? Icons.check_circle : Icons.circle_outlined,
+                color: widget.learned.contains(r.id) ? Colors.green : Colors.grey,
+              ),
             ),
             title: Text(r.nl, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(r.fa, textDirection: TextDirection.rtl, textAlign: TextAlign.left),

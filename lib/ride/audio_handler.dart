@@ -7,6 +7,8 @@ import 'package:just_audio/just_audio.dart';
 import '../data/audio_cache.dart';
 import '../data/db.dart';
 import '../data/lessons_repository.dart';
+import '../speech/answer_check.dart';
+import '../speech/speech_check.dart';
 import '../srs/scheduler.dart';
 import 'click_counter.dart';
 import 'earcons.dart';
@@ -19,6 +21,11 @@ class _Run {
   _Run(this.step);
   final Step step;
   bool graded = false;
+
+  /// Grade from the speech check (replaces the default "good").
+  Grade? auto;
+  String? heard;
+  double? score;
 }
 
 /// Ride mode player. Runs inside audio_service's foreground service so it
@@ -67,9 +74,15 @@ class RideHandler extends BaseAudioHandler {
   /// The step being played, for the on-screen ride controls.
   final current = ValueNotifier<Step?>(null);
 
-  Future<void> startRide(Duration length) async {
+  /// Speech check for Recall steps, or null when off / not available.
+  SpeechCheck? _speech;
+
+  /// [speech]: an already started [SpeechCheck] (it must be started while
+  /// the app is on screen), or null to ride without it.
+  Future<void> startRide(Duration length, {SpeechCheck? speech}) async {
     if (_running) return;
     final now = DateTime.now();
+    _speech = speech;
     _settings = await db.loadSettings();
     _cards = await db.loadCards();
     final introduced = await db.introducedToday(now);
@@ -79,6 +92,7 @@ class RideHandler extends BaseAudioHandler {
       isAvailable: audio.hasLesson,
       newAllowance: (_settings.newPerDay - introduced).clamp(0, 1 << 30),
       clock: DateTime.now,
+      mistakes: await db.mistakeCounts(now.subtract(const Duration(days: 14))),
     );
     _length = length;
     _active
@@ -112,7 +126,7 @@ class RideHandler extends BaseAudioHandler {
       final token = _token = Object();
       _show(run.step);
       try {
-        await _playStep(run.step, token);
+        await _playStep(run, token);
       } catch (e) {
         if (!identical(token, _token)) continue; // interrupted by a press
         debugPrint('Ride: skipping ${run.step}: $e');
@@ -121,23 +135,51 @@ class RideHandler extends BaseAudioHandler {
       }
       if (!identical(token, _token)) continue; // a press changed the plan
       _current = null;
-      await _complete(run, Grade.good);
+      await _complete(run, run.auto ?? Grade.good);
     }
   }
 
-  Future<void> _playStep(Step step, Object token) async {
+  Future<void> _playStep(_Run run, Object token) async {
+    final step = run.step;
     final row = step.row;
     final nl = row == null ? Duration.zero : await _nlDuration(row.id);
     final pause = computePause(nl, multiplier: _settings.pauseMultiplier);
-    final sources = [
-      for (final seg in step.segments)
-        switch (seg) {
+    AudioSource source(Segment seg) => switch (seg) {
           ClipSeg(:final lang) => AudioSource.file(audio.file(lang, row!.id).path),
           GapSeg(:final duration) => SilenceAudioSource(duration: duration),
           PauseSeg() => SilenceAudioSource(duration: pause),
           EarconSeg(:final earcon) => AudioSource.asset(earcon.asset),
-        },
-    ];
+        };
+    final segments = step.segments;
+    final speech = _speech;
+    if (speech == null || step.kind != StepKind.recall) {
+      await _playSources(segments.map(source).toList(), token);
+      return;
+    }
+    // Speech check: FA → listen (instead of the silent pause) → result
+    // earcon → NL answer → repeat pause.
+    await _playSources([source(segments[0])], token);
+    if (!identical(token, _token)) return;
+    final heard = await speech.listen(pause + const Duration(seconds: 1));
+    if (!identical(token, _token)) return;
+    final score = bestSimilarity(row!.nl, heard);
+    final verdict = verdictFor(score);
+    run
+      ..heard = heard.firstOrNull
+      ..score = score
+      ..auto = switch (verdict) {
+        Verdict.correct => Grade.good,
+        Verdict.almost => Grade.hard,
+        Verdict.wrong => Grade.again,
+      };
+    await _playSources([
+      if (verdict == Verdict.correct) AudioSource.asset(Earcon.correct.asset),
+      if (verdict == Verdict.almost) AudioSource.asset(Earcon.almost.asset),
+      ...segments.skip(2).map(source),
+    ], token);
+  }
+
+  Future<void> _playSources(List<AudioSource> sources, Object token) async {
     if (!identical(token, _token)) return;
     await _player.setAudioSources(sources);
     if (!identical(token, _token)) return;
@@ -175,7 +217,7 @@ class RideHandler extends BaseAudioHandler {
     _cards[key] = card;
     _composer?.onGraded(step, grade);
     await db.saveCard(card);
-    await db.logReview(key, grade, now);
+    await db.logReview(key, grade, now, heard: run.heard, score: run.score);
   }
 
   Future<void> _finish() async {
@@ -191,6 +233,7 @@ class RideHandler extends BaseAudioHandler {
 
   void _interrupt() {
     _token = null;
+    _speech?.cancel();
     unawaited(_player.stop());
   }
 
@@ -282,6 +325,8 @@ class RideHandler extends BaseAudioHandler {
     if (!_resume.isCompleted) _resume.complete();
     running.value = false;
     current.value = null;
+    unawaited(_speech?.stop());
+    _speech = null;
     playbackState.add(playbackState.value.copyWith(
       playing: false,
       processingState: AudioProcessingState.idle,

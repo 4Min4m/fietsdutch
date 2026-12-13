@@ -4,6 +4,7 @@ import '../data/audio_cache.dart';
 import '../data/db.dart';
 import '../data/lessons_repository.dart';
 import '../ride/audio_handler.dart';
+import '../speech/speech_check.dart';
 import '../srs/scheduler.dart';
 import 'battery.dart';
 import 'lesson_page.dart';
@@ -32,6 +33,9 @@ class _HomePageState extends State<HomePage> {
   Settings _settings = const Settings();
   Map<String, SrsCard> _cards = {};
 
+  /// All-time mistakes (grade Again) per card key.
+  Map<String, int> _mistakes = {};
+
   /// Lesson number → download progress (0..1) while downloading.
   final Map<int, double> _downloading = {};
   bool _downloadingAll = false;
@@ -52,10 +56,12 @@ class _HomePageState extends State<HomePage> {
   Future<void> _reload() async {
     final s = await widget.db.loadSettings();
     final c = await widget.db.loadCards();
+    final m = await widget.db.mistakeCounts(DateTime(2000));
     if (mounted) {
       setState(() {
         _settings = s;
         _cards = c;
+        _mistakes = m;
       });
     }
   }
@@ -125,7 +131,19 @@ class _HomePageState extends State<HomePage> {
       }
       return;
     }
-    await widget.ride.startRide(Duration(minutes: _settings.sessionMinutes));
+    // The microphone service must be started while the app is on screen.
+    SpeechCheck? speech;
+    if (_settings.speechCheck) {
+      speech = SpeechCheck();
+      if (!await speech.start()) {
+        speech = null;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Speech check is not available; riding without it.')));
+        }
+      }
+    }
+    await widget.ride.startRide(Duration(minutes: _settings.sessionMinutes), speech: speech);
   }
 
   Future<void> _setMinutes(int m) async {
@@ -248,6 +266,10 @@ class _HomePageState extends State<HomePage> {
                         lesson: l,
                         audio: widget.audio,
                         rideRunning: widget.ride.running,
+                        mistakes: {
+                          for (final r in l.rows)
+                            r.id: _mistakes[cardKey(r.id, CardDir.production)] ?? 0,
+                        },
                         learned: {
                           for (final r in l.rows)
                             if (_cards.containsKey(cardKey(r.id, CardDir.production))) r.id,
