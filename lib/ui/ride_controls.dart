@@ -16,6 +16,7 @@ class RideControls extends StatelessWidget {
     StepKind.learn: 'New: listen and repeat',
     StepKind.recall: 'Say it in Dutch',
     StepKind.listen: 'What does it mean?',
+    StepKind.drill: 'Drill: change the sentence',
     StepKind.announce: '',
   };
 
@@ -27,6 +28,20 @@ class RideControls extends StatelessWidget {
           valueListenable: ride.current,
           builder: (context, step, _) {
             final row = step?.row;
+            final drill = step?.drill;
+            if (step != null && drill != null) {
+              return SizedBox(
+                height: 56,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(_labels[step.kind]!, style: Theme.of(context).textTheme.labelLarge),
+                    Text('${drill.baseNl}  →  ${drill.cueNl}',
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ],
+                ),
+              );
+            }
             if (step == null || row == null) return const SizedBox(height: 56);
             return SizedBox(
               height: 56,

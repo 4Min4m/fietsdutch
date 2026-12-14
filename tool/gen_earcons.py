@@ -40,6 +40,8 @@ EARCONS = {
     "almost": tone(698, 90) + gap(50) + tone(698, 90),
     # weak-items block (three low notes)
     "weak": tone(392, 110) + gap(40) + tone(392, 110) + gap(40) + tone(330, 180),
+    # drill block (quick rising arpeggio)
+    "drill": tone(523, 70) + tone(784, 70) + tone(1047, 70) + tone(1568, 120),
     # end of session
     "end": tone(784, 150) + tone(659, 150) + tone(523, 300),
 }

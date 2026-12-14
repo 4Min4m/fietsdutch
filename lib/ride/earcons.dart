@@ -10,7 +10,9 @@ enum Earcon {
   // Phase 2: speech check result and weak-items block.
   correct,
   almost,
-  weak;
+  weak,
+  // Phase 3: drill block.
+  drill;
 
   String get asset => 'assets/sounds/$name.wav';
 }
