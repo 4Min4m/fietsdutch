@@ -1,0 +1,750 @@
+[
+ {
+  "id": "d-001-01",
+  "unlockAfterLesson": 1,
+  "type": "substitution",
+  "base_nl": "Ik ben hier.",
+  "cue_nl": "hij",
+  "answer_nl": "Hij is hier.",
+  "fa": "او (مرد) اینجاست.",
+  "accept": [
+   "Hij is hier."
+  ]
+ },
+ {
+  "id": "d-001-02",
+  "unlockAfterLesson": 1,
+  "type": "substitution",
+  "base_nl": "Ik ben hier.",
+  "cue_nl": "jullie",
+  "answer_nl": "Jullie zijn hier.",
+  "fa": "شما اینجا هستید.",
+  "accept": [
+   "Jullie zijn hier."
+  ]
+ },
+ {
+  "id": "d-001-03",
+  "unlockAfterLesson": 1,
+  "type": "substitution",
+  "base_nl": "Hij is hier.",
+  "cue_nl": "de vrouw",
+  "answer_nl": "De vrouw is hier.",
+  "fa": "آن زن اینجاست.",
+  "accept": [
+   "De vrouw is hier."
+  ]
+ },
+ {
+  "id": "d-001-04",
+  "unlockAfterLesson": 1,
+  "type": "substitution",
+  "base_nl": "De man is hier.",
+  "cue_nl": "het kind",
+  "answer_nl": "Het kind is hier.",
+  "fa": "آن کودک اینجاست.",
+  "accept": [
+   "Het kind is hier."
+  ]
+ },
+ {
+  "id": "d-001-05",
+  "unlockAfterLesson": 1,
+  "type": "transform",
+  "base_nl": "Jij bent hier.",
+  "cue_nl": "vraag",
+  "answer_nl": "Ben jij hier?",
+  "fa": "تو اینجایی؟",
+  "accept": [
+   "Ben jij hier?",
+   "Ben je hier?"
+  ]
+ },
+ {
+  "id": "d-001-06",
+  "unlockAfterLesson": 1,
+  "type": "transform",
+  "base_nl": "Mijn gezin is hier.",
+  "cue_nl": "vraag",
+  "answer_nl": "Is mijn gezin hier?",
+  "fa": "خانواده من اینجاست؟",
+  "accept": [
+   "Is mijn gezin hier?"
+  ]
+ },
+ {
+  "id": "d-002-01",
+  "unlockAfterLesson": 2,
+  "type": "substitution",
+  "base_nl": "De vader is hier.",
+  "cue_nl": "de moeder",
+  "answer_nl": "De moeder is hier.",
+  "fa": "مادر اینجاست.",
+  "accept": [
+   "De moeder is hier."
+  ]
+ },
+ {
+  "id": "d-002-02",
+  "unlockAfterLesson": 2,
+  "type": "substitution",
+  "base_nl": "Mijn broer is hier.",
+  "cue_nl": "mijn zus",
+  "answer_nl": "Mijn zus is hier.",
+  "fa": "خواهر من اینجاست.",
+  "accept": [
+   "Mijn zus is hier."
+  ]
+ },
+ {
+  "id": "d-002-03",
+  "unlockAfterLesson": 2,
+  "type": "substitution",
+  "base_nl": "Het gezin is groot.",
+  "cue_nl": "klein",
+  "answer_nl": "Het gezin is klein.",
+  "fa": "خانواده کوچک است.",
+  "accept": [
+   "Het gezin is klein."
+  ]
+ },
+ {
+  "id": "d-002-04",
+  "unlockAfterLesson": 2,
+  "type": "transform",
+  "base_nl": "Het gezin is groot.",
+  "cue_nl": "niet",
+  "answer_nl": "Het gezin is niet groot.",
+  "fa": "خانواده بزرگ نیست.",
+  "accept": [
+   "Het gezin is niet groot."
+  ]
+ },
+ {
+  "id": "d-002-05",
+  "unlockAfterLesson": 2,
+  "type": "transform",
+  "base_nl": "Mijn oom is hier.",
+  "cue_nl": "niet",
+  "answer_nl": "Mijn oom is niet hier.",
+  "fa": "عمو (دایی) من اینجا نیست.",
+  "accept": [
+   "Mijn oom is niet hier."
+  ]
+ },
+ {
+  "id": "d-002-06",
+  "unlockAfterLesson": 2,
+  "type": "substitution",
+  "base_nl": "Wij zijn een gezin.",
+  "cue_nl": "jullie",
+  "answer_nl": "Jullie zijn een gezin.",
+  "fa": "شما یک خانواده هستید.",
+  "accept": [
+   "Jullie zijn een gezin."
+  ]
+ },
+ {
+  "id": "d-003-01",
+  "unlockAfterLesson": 3,
+  "type": "substitution",
+  "base_nl": "Komt u uit Europa?",
+  "cue_nl": "hij",
+  "answer_nl": "Komt hij uit Europa?",
+  "fa": "آیا او (مرد) از اروپا می‌آید؟",
+  "accept": [
+   "Komt hij uit Europa?"
+  ]
+ },
+ {
+  "id": "d-003-02",
+  "unlockAfterLesson": 3,
+  "type": "substitution",
+  "base_nl": "Komt u uit Amerika?",
+  "cue_nl": "jij",
+  "answer_nl": "Kom jij uit Amerika?",
+  "fa": "تو از آمریکا می‌آیی؟",
+  "accept": [
+   "Kom jij uit Amerika?",
+   "Kom je uit Amerika?"
+  ]
+ },
+ {
+  "id": "d-003-03",
+  "unlockAfterLesson": 3,
+  "type": "substitution",
+  "base_nl": "Hoe lang blijft u?",
+  "cue_nl": "jullie",
+  "answer_nl": "Hoe lang blijven jullie?",
+  "fa": "شما (جمع) چقدر می‌مانید؟",
+  "accept": [
+   "Hoe lang blijven jullie?"
+  ]
+ },
+ {
+  "id": "d-003-04",
+  "unlockAfterLesson": 3,
+  "type": "transform",
+  "base_nl": "U bent hier met vakantie.",
+  "cue_nl": "vraag",
+  "answer_nl": "Bent u hier met vakantie?",
+  "fa": "شما برای تعطیلات اینجا هستید؟",
+  "accept": [
+   "Bent u hier met vakantie?"
+  ]
+ },
+ {
+  "id": "d-003-05",
+  "unlockAfterLesson": 3,
+  "type": "substitution",
+  "base_nl": "Hoe lang blijft u?",
+  "cue_nl": "hij",
+  "answer_nl": "Hoe lang blijft hij?",
+  "fa": "او (مرد) چقدر می‌ماند؟",
+  "accept": [
+   "Hoe lang blijft hij?"
+  ]
+ },
+ {
+  "id": "d-003-06",
+  "unlockAfterLesson": 3,
+  "type": "transform",
+  "base_nl": "Mijn gezin is hier met vakantie.",
+  "cue_nl": "vraag",
+  "answer_nl": "Is mijn gezin hier met vakantie?",
+  "fa": "خانواده من برای تعطیلات اینجاست؟",
+  "accept": [
+   "Is mijn gezin hier met vakantie?"
+  ]
+ },
+ {
+  "id": "d-004-01",
+  "unlockAfterLesson": 4,
+  "type": "substitution",
+  "base_nl": "Ik leer Engels.",
+  "cue_nl": "hij",
+  "answer_nl": "Hij leert Engels.",
+  "fa": "او (مرد) انگلیسی یاد می‌گیرد.",
+  "accept": [
+   "Hij leert Engels."
+  ]
+ },
+ {
+  "id": "d-004-02",
+  "unlockAfterLesson": 4,
+  "type": "substitution",
+  "base_nl": "Wij leren Frans.",
+  "cue_nl": "ik",
+  "answer_nl": "Ik leer Frans.",
+  "fa": "من فرانسوی یاد می‌گیرم.",
+  "accept": [
+   "Ik leer Frans."
+  ]
+ },
+ {
+  "id": "d-004-03",
+  "unlockAfterLesson": 4,
+  "type": "substitution",
+  "base_nl": "Jij leert Spaans.",
+  "cue_nl": "Duits",
+  "answer_nl": "Jij leert Duits.",
+  "fa": "تو آلمانی یاد می‌گیری.",
+  "accept": [
+   "Jij leert Duits.",
+   "Je leert Duits."
+  ]
+ },
+ {
+  "id": "d-004-04",
+  "unlockAfterLesson": 4,
+  "type": "transform",
+  "base_nl": "Jij leert Spaans.",
+  "cue_nl": "vraag",
+  "answer_nl": "Leer jij Spaans?",
+  "fa": "تو اسپانیایی یاد می‌گیری؟",
+  "accept": [
+   "Leer jij Spaans?",
+   "Leer je Spaans?"
+  ]
+ },
+ {
+  "id": "d-004-05",
+  "unlockAfterLesson": 4,
+  "type": "substitution",
+  "base_nl": "We willen met mensen spreken.",
+  "cue_nl": "ik",
+  "answer_nl": "Ik wil met mensen spreken.",
+  "fa": "من می‌خواهم با مردم صحبت کنم.",
+  "accept": [
+   "Ik wil met mensen spreken."
+  ]
+ },
+ {
+  "id": "d-004-06",
+  "unlockAfterLesson": 4,
+  "type": "transform",
+  "base_nl": "We zijn op school.",
+  "cue_nl": "niet",
+  "answer_nl": "We zijn niet op school.",
+  "fa": "ما در مدرسه نیستیم.",
+  "accept": [
+   "We zijn niet op school.",
+   "Wij zijn niet op school."
+  ]
+ },
+ {
+  "id": "d-005-01",
+  "unlockAfterLesson": 5,
+  "type": "substitution",
+  "base_nl": "John komt uit Londen.",
+  "cue_nl": "ik",
+  "answer_nl": "Ik kom uit Londen.",
+  "fa": "من اهل لندن هستم.",
+  "accept": [
+   "Ik kom uit Londen."
+  ]
+ },
+ {
+  "id": "d-005-02",
+  "unlockAfterLesson": 5,
+  "type": "substitution",
+  "base_nl": "Maria komt uit Madrid.",
+  "cue_nl": "Berlijn",
+  "answer_nl": "Maria komt uit Berlijn.",
+  "fa": "ماریا اهل برلین است.",
+  "accept": [
+   "Maria komt uit Berlijn."
+  ]
+ },
+ {
+  "id": "d-005-03",
+  "unlockAfterLesson": 5,
+  "type": "substitution",
+  "base_nl": "Hij spreekt Engels.",
+  "cue_nl": "wij",
+  "answer_nl": "Wij spreken Engels.",
+  "fa": "ما انگلیسی صحبت می‌کنیم.",
+  "accept": [
+   "Wij spreken Engels.",
+   "We spreken Engels."
+  ]
+ },
+ {
+  "id": "d-005-04",
+  "unlockAfterLesson": 5,
+  "type": "transform",
+  "base_nl": "Zij spreekt Spaans.",
+  "cue_nl": "vraag",
+  "answer_nl": "Spreekt zij Spaans?",
+  "fa": "آیا او (زن) اسپانیایی صحبت می‌کند؟",
+  "accept": [
+   "Spreekt zij Spaans?",
+   "Spreekt ze Spaans?"
+  ]
+ },
+ {
+  "id": "d-005-05",
+  "unlockAfterLesson": 5,
+  "type": "transform",
+  "base_nl": "Londen is een hoofdstad.",
+  "cue_nl": "vraag",
+  "answer_nl": "Is Londen een hoofdstad?",
+  "fa": "آیا لندن یک پایتخت است؟",
+  "accept": [
+   "Is Londen een hoofdstad?"
+  ]
+ },
+ {
+  "id": "d-005-06",
+  "unlockAfterLesson": 5,
+  "type": "substitution",
+  "base_nl": "Peter en Martha komen uit Berlijn.",
+  "cue_nl": "wij",
+  "answer_nl": "Wij komen uit Berlijn.",
+  "fa": "ما اهل برلین هستیم.",
+  "accept": [
+   "Wij komen uit Berlijn.",
+   "We komen uit Berlijn."
+  ]
+ },
+ {
+  "id": "d-006-01",
+  "unlockAfterLesson": 6,
+  "type": "substitution",
+  "base_nl": "Ik lees een boek.",
+  "cue_nl": "hij",
+  "answer_nl": "Hij leest een boek.",
+  "fa": "او (مرد) یک کتاب می‌خواند.",
+  "accept": [
+   "Hij leest een boek."
+  ]
+ },
+ {
+  "id": "d-006-02",
+  "unlockAfterLesson": 6,
+  "type": "substitution",
+  "base_nl": "Ik schrijf een brief.",
+  "cue_nl": "jij",
+  "answer_nl": "Jij schrijft een brief.",
+  "fa": "تو یک نامه می‌نویسی.",
+  "accept": [
+   "Jij schrijft een brief.",
+   "Je schrijft een brief."
+  ]
+ },
+ {
+  "id": "d-006-03",
+  "unlockAfterLesson": 6,
+  "type": "substitution",
+  "base_nl": "Hij leest een brief.",
+  "cue_nl": "wij",
+  "answer_nl": "Wij lezen een brief.",
+  "fa": "ما یک نامه می‌خوانیم.",
+  "accept": [
+   "Wij lezen een brief.",
+   "We lezen een brief."
+  ]
+ },
+ {
+  "id": "d-006-04",
+  "unlockAfterLesson": 6,
+  "type": "substitution",
+  "base_nl": "Ik schrijf een zin.",
+  "cue_nl": "jullie",
+  "answer_nl": "Jullie schrijven een zin.",
+  "fa": "شما یک جمله می‌نویسید.",
+  "accept": [
+   "Jullie schrijven een zin."
+  ]
+ },
+ {
+  "id": "d-006-05",
+  "unlockAfterLesson": 6,
+  "type": "transform",
+  "base_nl": "Jij leest een boek.",
+  "cue_nl": "vraag",
+  "answer_nl": "Lees jij een boek?",
+  "fa": "تو کتاب می‌خوانی؟",
+  "accept": [
+   "Lees jij een boek?",
+   "Lees je een boek?"
+  ]
+ },
+ {
+  "id": "d-006-06",
+  "unlockAfterLesson": 6,
+  "type": "transform",
+  "base_nl": "Hij schrijft.",
+  "cue_nl": "niet",
+  "answer_nl": "Hij schrijft niet.",
+  "fa": "او (مرد) نمی‌نویسد.",
+  "accept": [
+   "Hij schrijft niet."
+  ]
+ },
+ {
+  "id": "d-007-01",
+  "unlockAfterLesson": 7,
+  "type": "substitution",
+  "base_nl": "Ik tel tot drie.",
+  "cue_nl": "negen",
+  "answer_nl": "Ik tel tot negen.",
+  "fa": "من تا نه می‌شمارم.",
+  "accept": [
+   "Ik tel tot negen."
+  ]
+ },
+ {
+  "id": "d-007-02",
+  "unlockAfterLesson": 7,
+  "type": "substitution",
+  "base_nl": "Ik tel tot drie.",
+  "cue_nl": "hij",
+  "answer_nl": "Hij telt tot drie.",
+  "fa": "او (مرد) تا سه می‌شمارد.",
+  "accept": [
+   "Hij telt tot drie."
+  ]
+ },
+ {
+  "id": "d-007-03",
+  "unlockAfterLesson": 7,
+  "type": "substitution",
+  "base_nl": "Jij telt tot vijf.",
+  "cue_nl": "wij",
+  "answer_nl": "Wij tellen tot vijf.",
+  "fa": "ما تا پنج می‌شماریم.",
+  "accept": [
+   "Wij tellen tot vijf.",
+   "We tellen tot vijf."
+  ]
+ },
+ {
+  "id": "d-007-04",
+  "unlockAfterLesson": 7,
+  "type": "transform",
+  "base_nl": "Jij telt.",
+  "cue_nl": "vraag",
+  "answer_nl": "Tel jij?",
+  "fa": "تو می‌شماری؟",
+  "accept": [
+   "Tel jij?",
+   "Tel je?"
+  ]
+ },
+ {
+  "id": "d-007-05",
+  "unlockAfterLesson": 7,
+  "type": "substitution",
+  "base_nl": "Hij leest de eerste zin.",
+  "cue_nl": "tweede",
+  "answer_nl": "Hij leest de tweede zin.",
+  "fa": "او (مرد) جملهٔ دوم را می‌خواند.",
+  "accept": [
+   "Hij leest de tweede zin."
+  ]
+ },
+ {
+  "id": "d-007-06",
+  "unlockAfterLesson": 7,
+  "type": "substitution",
+  "base_nl": "Ik lees het eerste boek.",
+  "cue_nl": "derde",
+  "answer_nl": "Ik lees het derde boek.",
+  "fa": "من کتاب سوم را می‌خوانم.",
+  "accept": [
+   "Ik lees het derde boek."
+  ]
+ },
+ {
+  "id": "d-008-01",
+  "unlockAfterLesson": 8,
+  "type": "transform",
+  "base_nl": "Het is vier uur.",
+  "cue_nl": "vraag",
+  "answer_nl": "Is het vier uur?",
+  "fa": "آیا ساعت چهار است؟",
+  "accept": [
+   "Is het vier uur?"
+  ]
+ },
+ {
+  "id": "d-008-02",
+  "unlockAfterLesson": 8,
+  "type": "transform",
+  "base_nl": "Een minuut heeft zestig seconden.",
+  "cue_nl": "vraag",
+  "answer_nl": "Heeft een minuut zestig seconden?",
+  "fa": "آیا یک دقیقه شصت ثانیه دارد؟",
+  "accept": [
+   "Heeft een minuut zestig seconden?"
+  ]
+ },
+ {
+  "id": "d-008-03",
+  "unlockAfterLesson": 8,
+  "type": "transform",
+  "base_nl": "Het is twaalf uur.",
+  "cue_nl": "niet",
+  "answer_nl": "Het is niet twaalf uur.",
+  "fa": "ساعت دوازده نیست.",
+  "accept": [
+   "Het is niet twaalf uur."
+  ]
+ },
+ {
+  "id": "d-008-04",
+  "unlockAfterLesson": 8,
+  "type": "substitution",
+  "base_nl": "Ik tel tot tien.",
+  "cue_nl": "twaalf",
+  "answer_nl": "Ik tel tot twaalf.",
+  "fa": "من تا دوازده می‌شمارم.",
+  "accept": [
+   "Ik tel tot twaalf."
+  ]
+ },
+ {
+  "id": "d-008-05",
+  "unlockAfterLesson": 8,
+  "type": "substitution",
+  "base_nl": "Weet u hoe laat het is?",
+  "cue_nl": "jij",
+  "answer_nl": "Weet jij hoe laat het is?",
+  "fa": "تو می‌دانی ساعت چند است؟",
+  "accept": [
+   "Weet jij hoe laat het is?",
+   "Weet je hoe laat het is?"
+  ]
+ },
+ {
+  "id": "d-008-06",
+  "unlockAfterLesson": 8,
+  "type": "substitution",
+  "base_nl": "Weet u hoe laat het is?",
+  "cue_nl": "hij",
+  "answer_nl": "Weet hij hoe laat het is?",
+  "fa": "آیا او (مرد) می‌داند ساعت چند است؟",
+  "accept": [
+   "Weet hij hoe laat het is?"
+  ]
+ },
+ {
+  "id": "d-009-01",
+  "unlockAfterLesson": 9,
+  "type": "substitution",
+  "base_nl": "Wij werken maar vijf dagen.",
+  "cue_nl": "ik",
+  "answer_nl": "Ik werk maar vijf dagen.",
+  "fa": "من فقط پنج روز کار می‌کنم.",
+  "accept": [
+   "Ik werk maar vijf dagen."
+  ]
+ },
+ {
+  "id": "d-009-02",
+  "unlockAfterLesson": 9,
+  "type": "substitution",
+  "base_nl": "Wij werken maar vijf dagen.",
+  "cue_nl": "hij",
+  "answer_nl": "Hij werkt maar vijf dagen.",
+  "fa": "او (مرد) فقط پنج روز کار می‌کند.",
+  "accept": [
+   "Hij werkt maar vijf dagen."
+  ]
+ },
+ {
+  "id": "d-009-03",
+  "unlockAfterLesson": 9,
+  "type": "substitution",
+  "base_nl": "Ik werk van maandag tot vrijdag.",
+  "cue_nl": "jullie",
+  "answer_nl": "Jullie werken van maandag tot vrijdag.",
+  "fa": "شما از دوشنبه تا جمعه کار می‌کنید.",
+  "accept": [
+   "Jullie werken van maandag tot vrijdag."
+  ]
+ },
+ {
+  "id": "d-009-04",
+  "unlockAfterLesson": 9,
+  "type": "transform",
+  "base_nl": "Jij werkt op zaterdag.",
+  "cue_nl": "vraag",
+  "answer_nl": "Werk jij op zaterdag?",
+  "fa": "تو شنبه‌ها کار می‌کنی؟",
+  "accept": [
+   "Werk jij op zaterdag?",
+   "Werk je op zaterdag?"
+  ]
+ },
+ {
+  "id": "d-009-05",
+  "unlockAfterLesson": 9,
+  "type": "transform",
+  "base_nl": "Ik werk op zondag.",
+  "cue_nl": "niet",
+  "answer_nl": "Ik werk niet op zondag.",
+  "fa": "من یکشنبه‌ها کار نمی‌کنم.",
+  "accept": [
+   "Ik werk niet op zondag."
+  ]
+ },
+ {
+  "id": "d-009-06",
+  "unlockAfterLesson": 9,
+  "type": "transform",
+  "base_nl": "De week heeft zeven dagen.",
+  "cue_nl": "vraag",
+  "answer_nl": "Heeft de week zeven dagen?",
+  "fa": "آیا هفته هفت روز دارد؟",
+  "accept": [
+   "Heeft de week zeven dagen?"
+  ]
+ },
+ {
+  "id": "d-010-01",
+  "unlockAfterLesson": 10,
+  "type": "substitution",
+  "base_nl": "Gisteren was het zaterdag.",
+  "cue_nl": "vrijdag",
+  "answer_nl": "Gisteren was het vrijdag.",
+  "fa": "دیروز جمعه بود.",
+  "accept": [
+   "Gisteren was het vrijdag."
+  ]
+ },
+ {
+  "id": "d-010-02",
+  "unlockAfterLesson": 10,
+  "type": "substitution",
+  "base_nl": "Gisteren was ik in de bioscoop.",
+  "cue_nl": "hij",
+  "answer_nl": "Gisteren was hij in de bioscoop.",
+  "fa": "دیروز او (مرد) سینما بود.",
+  "accept": [
+   "Gisteren was hij in de bioscoop."
+  ]
+ },
+ {
+  "id": "d-010-03",
+  "unlockAfterLesson": 10,
+  "type": "substitution",
+  "base_nl": "Gisteren was ik thuis.",
+  "cue_nl": "wij",
+  "answer_nl": "Gisteren waren wij thuis.",
+  "fa": "دیروز ما خانه بودیم.",
+  "accept": [
+   "Gisteren waren wij thuis.",
+   "Gisteren waren we thuis."
+  ]
+ },
+ {
+  "id": "d-010-04",
+  "unlockAfterLesson": 10,
+  "type": "substitution",
+  "base_nl": "Vandaag werk ik niet.",
+  "cue_nl": "morgen",
+  "answer_nl": "Morgen werk ik niet.",
+  "fa": "فردا کار نمی‌کنم.",
+  "accept": [
+   "Morgen werk ik niet."
+  ]
+ },
+ {
+  "id": "d-010-05",
+  "unlockAfterLesson": 10,
+  "type": "transform",
+  "base_nl": "Peter werkt op kantoor.",
+  "cue_nl": "vraag",
+  "answer_nl": "Werkt Peter op kantoor?",
+  "fa": "آیا پیتر در اداره کار می‌کند؟",
+  "accept": [
+   "Werkt Peter op kantoor?"
+  ]
+ },
+ {
+  "id": "d-010-06",
+  "unlockAfterLesson": 10,
+  "type": "substitution",
+  "base_nl": "Peter is student.",
+  "cue_nl": "ik",
+  "answer_nl": "Ik ben student.",
+  "fa": "من دانشجو هستم.",
+  "accept": [
+   "Ik ben student."
+  ]
+ },
+ {
+  "id": "d-010-07",
+  "unlockAfterLesson": 10,
+  "type": "transform",
+  "base_nl": "Martha is thuis.",
+  "cue_nl": "niet",
+  "answer_nl": "Martha is niet thuis.",
+  "fa": "مارتا خانه نیست.",
+  "accept": [
+   "Martha is niet thuis."
+  ]
+ }
+]

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:fietsdutch/data/drills_repository.dart';
 import 'package:fietsdutch/data/lessons_repository.dart';
 import 'package:fietsdutch/ride/earcons.dart';
 import 'package:fietsdutch/ride/session_composer.dart';
@@ -29,6 +30,8 @@ SessionComposer composer({
   int newAllowance = 18,
   bool Function(Lesson)? available,
   Map<String, int> mistakes = const {},
+  List<Drill> drills = const [],
+  bool Function(Drill)? drillReady,
   int seed = 1,
 }) =>
     SessionComposer(
@@ -38,6 +41,8 @@ SessionComposer composer({
       newAllowance: newAllowance,
       clock: () => now,
       mistakes: mistakes,
+      drills: drills,
+      drillReady: drillReady,
       random: Random(seed),
     );
 
@@ -45,9 +50,16 @@ SessionComposer composer({
 /// reviewed with [grade].
 void play(SessionComposer c, Step s, {Grade grade = Grade.good}) {
   final row = s.row;
+  if (row == null && s.drill == null) return;
+  if (s.kind == StepKind.drill) {
+    final key = s.cardKeyOrNull!;
+    c.cards[key] = srs.review(c.cards[key] ?? srs.newCard(s.drill!.id, CardDir.drill, now), grade, now);
+    c.onGraded(s, grade);
+    return;
+  }
   if (row == null) return;
   if (s.kind == StepKind.learn) {
-    for (final d in CardDir.values) {
+    for (final d in [CardDir.production, CardDir.recognition]) {
       c.cards[cardKey(row.id, d)] ??= srs.newCard(row.id, d, now);
     }
   } else {
@@ -224,5 +236,68 @@ void main() {
   test('no weak block without repeated mistakes', () {
     final c = composer(lessons: makeLessons(1), mistakes: {'L1-0:p': 1});
     expect(c.next()!.earcon, Earcon.lesson);
+  });
+
+  List<Drill> makeDrills() => [
+        for (final (l, n) in [(1, 3), (2, 2)])
+          for (var i = 0; i < n; i++)
+            Drill(
+              id: 'd$l-$i',
+              unlockAfterLesson: l,
+              type: 'substitution',
+              baseNl: 'base $l $i',
+              cueNl: 'cue',
+              answerNl: 'answer $l $i',
+              fa: 'fa',
+              accept: ['answer $l $i'],
+            ),
+      ];
+
+  test('drills unlock only after their lesson is fully introduced', () {
+    final c = composer(lessons: makeLessons(3), drills: makeDrills());
+    final seen = <Step>[];
+    for (var i = 0; i < 80; i++) {
+      final s = c.next()!;
+      seen.add(s);
+      play(c, s);
+    }
+    final firstDrill = seen.indexWhere((s) => s.kind == StepKind.drill);
+    expect(firstDrill, greaterThan(0));
+    // All 18 rows of lesson 1 were learned before the first drill.
+    expect(seen.take(firstDrill).where((s) => s.kind == StepKind.learn).length, 18);
+    expect(seen[firstDrill - 1].earcon, Earcon.drill);
+    final drillIds = seen.where((s) => s.kind == StepKind.drill).map((s) => s.drill!.id).toSet();
+    expect(drillIds, {'d1-0', 'd1-1', 'd1-2'}); // lesson 2 is not complete
+  });
+
+  test('drills without audio are skipped', () {
+    final lessons = makeLessons(1);
+    final cards = {
+      for (final r in lessons[0].rows)
+        cardKey(r.id, CardDir.production):
+            srs.review(srs.newCard(r.id, CardDir.production, now), Grade.easy, now),
+    };
+    final c = composer(
+        lessons: lessons,
+        cards: cards,
+        drills: makeDrills(),
+        drillReady: (d) => d.id != 'd1-1');
+    final steps = take(c, 40);
+    final ids = steps.where((s) => s.kind == StepKind.drill).map((s) => s.drill!.id).toSet();
+    expect(ids, {'d1-0', 'd1-2'});
+  });
+
+  test('a due drill card comes back as a drill step', () {
+    final lessons = makeLessons(1);
+    final drills = makeDrills();
+    final cards = {
+      cardKey('d1-0', CardDir.drill):
+          srs.newCard('d1-0', CardDir.drill, now.subtract(const Duration(days: 2))),
+    };
+    final c = composer(lessons: lessons, cards: cards, drills: drills, newAllowance: 0);
+    final steps = take(c, 2);
+    expect(steps[0].earcon, Earcon.review); // warm-up
+    expect(steps[1].kind, StepKind.drill);
+    expect(steps[1].drill!.id, 'd1-0');
   });
 }

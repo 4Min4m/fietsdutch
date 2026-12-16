@@ -6,11 +6,15 @@ import 'package:fsrs/fsrs.dart' as fsrs;
 enum Grade { again, good, easy, hard }
 
 /// Each sentence has two cards: production (fa→nl, Recall steps) and
-/// recognition (nl→fa, Listen steps).
-enum CardDir { production, recognition }
+/// recognition (nl→fa, Listen steps). Drills have one card each (the id is
+/// then the drill id). Order is stored in the database: only append.
+enum CardDir { production, recognition, drill }
 
-String cardKey(String rowId, CardDir dir) =>
-    '$rowId:${dir == CardDir.production ? 'p' : 'r'}';
+String cardKey(String rowId, CardDir dir) => '$rowId:${switch (dir) {
+      CardDir.production => 'p',
+      CardDir.recognition => 'r',
+      CardDir.drill => 'd',
+    }}';
 
 class SrsCard {
   SrsCard({

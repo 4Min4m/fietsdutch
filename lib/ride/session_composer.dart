@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../data/drills_repository.dart';
 import '../data/lessons_repository.dart';
 import '../srs/scheduler.dart';
 import 'earcons.dart';
@@ -12,7 +13,8 @@ import 'steps.dart';
 ///    steps in triplets, each triplet followed by Recall steps of that triplet.
 /// 1b. Weak items: cards with repeated mistakes in the last weeks (Phase 2).
 /// 3. Interleaved review: due items + today's new items (Recall and Listen).
-/// 4. Repeat 2–3 until the session ends.
+/// 4. Drills (Phase 3): due drills + new drills of completed lessons.
+/// 5. Repeat 2–4 until the session ends.
 ///
 /// The composer is re-planned on the fly: each block is built only when the
 /// previous one is used up, from the live [cards] map (which the player
@@ -25,8 +27,11 @@ class SessionComposer {
     required int newAllowance,
     required this.clock,
     this.mistakes = const {},
+    this.drills = const [],
+    bool Function(Drill)? drillReady,
     Random? random,
   })  : _newLeft = newAllowance,
+        drillReady = drillReady ?? ((_) => true),
         _rnd = random ?? Random();
 
   final List<Lesson> lessons;
@@ -40,12 +45,19 @@ class SessionComposer {
 
   /// Recent mistakes (grade Again) per card key, for the weak-items block.
   final Map<String, int> mistakes;
+
+  /// All drills; a drill is used once lessons 1..unlockAfterLesson are
+  /// fully introduced and [drillReady] (its TTS audio exists).
+  final List<Drill> drills;
+  final bool Function(Drill) drillReady;
   final Random _rnd;
 
   int _newLeft;
   bool _warmupDone = false;
   bool _weakDone = false;
-  bool _lastWasNew = false;
+  /// Rotation over the repeating blocks: new, interleaved, drills.
+  int _turn = 0;
+  final Set<String> _emittedDrills = {};
   final List<Step> _queue = [];
   final List<LessonRow> _sessionNew = [];
   final Set<String> _emittedNew = {};
@@ -59,6 +71,8 @@ class SessionComposer {
   static const _recentWindow = 6;
   static const weakMinMistakes = 2;
   static const weakBlockSize = 8;
+  static const drillNewPerBlock = 4;
+  static const drillDuePerBlock = 4;
 
   int get newLeft => _newLeft;
   List<Step> get queue => List.unmodifiable(_queue);
@@ -68,7 +82,7 @@ class SessionComposer {
     if (_queue.isEmpty) _refill();
     if (_queue.isEmpty) return null;
     final s = _queue.removeAt(0);
-    final key = s.cardKeyOrNull ?? (s.kind == StepKind.learn ? s.row!.id : null);
+    final key = s.cardKeyOrNull ?? (s.kind == StepKind.learn ? s.itemId : null);
     if (key != null) {
       _recent.add(key);
       if (_recent.length > _recentWindow) _recent.removeAt(0);
@@ -76,7 +90,7 @@ class SessionComposer {
     return s;
   }
 
-  /// Called after a Recall/Listen step was graded. Again → the same step
+  /// Called after a Recall/Listen/Drill step was graded. Again → the same step
   /// returns 3–6 steps later.
   void onGraded(Step step, Grade grade) {
     if (grade != Grade.again || step.dir == null) return;
@@ -101,19 +115,33 @@ class SessionComposer {
         return;
       }
     }
-    // Alternate new material and interleaved review; fall back to the other.
-    for (final isNew in _lastWasNew ? [false, true] : [true, false]) {
-      final block = isNew ? _newBlock() : _interleaved();
+    // Rotate new material → interleaved review → drills, skipping empty ones.
+    final blocks = [_newBlock, _interleaved, _drillBlock];
+    for (var i = 0; i < blocks.length; i++) {
+      final t = (_turn + i) % blocks.length;
+      final block = blocks[t]();
       if (block.isNotEmpty) {
-        _lastWasNew = isNew;
+        _turn = t + 1;
         _queue.addAll(block);
         return;
       }
     }
   }
 
-  Step _stepFor(SrsCard c, LessonRow row) =>
-      c.dir == CardDir.production ? Step.recall(row) : Step.listen(row);
+  late final Map<String, Drill> _drills = {for (final d in drills) d.id: d};
+
+  /// The step that reviews [c], or null when its audio is not available.
+  Step? _stepFor(SrsCard c) {
+    if (c.dir == CardDir.drill) {
+      final d = _drills[c.rowId];
+      return d != null && drillReady(d) ? Step.drill(d) : null;
+    }
+    final r = _rows[c.rowId];
+    if (r == null || !isAvailable(_lessonByNo[r.lesson]!)) return null;
+    return c.dir == CardDir.production ? Step.recall(r) : Step.listen(r);
+  }
+
+  bool _playable(SrsCard c) => _stepFor(c) != null;
 
   late final Map<String, LessonRow> _rows = {
     for (final l in lessons)
@@ -121,22 +149,17 @@ class SessionComposer {
   };
   late final Map<int, Lesson> _lessonByNo = {for (final l in lessons) l.number: l};
 
-  bool _playable(String rowId) {
-    final r = _rows[rowId];
-    return r != null && isAvailable(_lessonByNo[r.lesson]!);
-  }
-
   List<Step> _warmup() {
     final now = clock();
-    final due = cards.values.where((c) => c.isDue(now) && _playable(c.rowId)).toList()
+    final due = cards.values.where((c) => c.isDue(now) && _playable(c)).toList()
       ..sort((a, b) => a.due.compareTo(b.due));
     final steps = <Step>[];
     var budget = Duration.zero;
     for (final c in due) {
-      final est = c.dir == CardDir.production ? _estRecall : _estListen;
+      final est = c.dir == CardDir.recognition ? _estListen : _estRecall;
       if (budget + est > warmupBudget) break;
       budget += est;
-      steps.add(_stepFor(c, _rows[c.rowId]!));
+      steps.add(_stepFor(c)!);
     }
     if (steps.isEmpty) return steps;
     steps.shuffle(_rnd);
@@ -152,12 +175,12 @@ class SessionComposer {
             !queued.contains(e.key) &&
             !_recent.contains(e.key) &&
             cards[e.key] != null &&
-            _playable(cards[e.key]!.rowId))
+            _playable(cards[e.key]!))
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final steps = [
       for (final e in keys.take(weakBlockSize))
-        _stepFor(cards[e.key]!, _rows[cards[e.key]!.rowId]!),
+        _stepFor(cards[e.key]!)!,
     ];
     if (steps.isEmpty) return steps;
     return [const Step.announce(Earcon.weak), ...steps];
@@ -193,10 +216,10 @@ class SessionComposer {
     bool ok(SrsCard c, {bool allowRecent = false}) =>
         !queued.contains(c.key) &&
         (allowRecent || !_recent.contains(c.key)) &&
-        _playable(c.rowId);
+        _playable(c);
 
     final picked = <String, Step>{};
-    void pick(SrsCard c) => picked[c.key] = _stepFor(c, _rows[c.rowId]!);
+    void pick(SrsCard c) => picked[c.key] = _stepFor(c)!;
 
     // Due items first.
     final due = cards.values.where((c) => c.isDue(now) && ok(c)).toList()
@@ -226,5 +249,47 @@ class SessionComposer {
     if (picked.isEmpty) return const [];
     final steps = picked.values.toList()..shuffle(_rnd);
     return [const Step.announce(Earcon.review), ...steps];
+  }
+
+  /// Highest lesson number such that lessons 1..n are fully introduced.
+  int _completedLessons() {
+    var n = 0;
+    for (final l in lessons) {
+      if (!l.rows.every((r) => cards.containsKey(cardKey(r.id, CardDir.production)))) break;
+      n = l.number;
+    }
+    return n;
+  }
+
+  /// Due drills and a few new ones from completed lessons.
+  List<Step> _drillBlock() {
+    if (drills.isEmpty) return const [];
+    final now = clock();
+    final queued = _queue.map((s) => s.cardKeyOrNull).toSet();
+    final due = [
+      for (final c in cards.values)
+        if (c.dir == CardDir.drill &&
+            c.isDue(now) &&
+            !queued.contains(c.key) &&
+            !_recent.contains(c.key) &&
+            _playable(c))
+          c,
+    ]..sort((a, b) => a.due.compareTo(b.due));
+    final done = _completedLessons();
+    final fresh = drills
+        .where((d) =>
+            d.unlockAfterLesson <= done &&
+            !cards.containsKey(cardKey(d.id, CardDir.drill)) &&
+            !_emittedDrills.contains(d.id) &&
+            drillReady(d))
+        .take(drillNewPerBlock)
+        .toList();
+    _emittedDrills.addAll(fresh.map((d) => d.id));
+    final steps = [
+      ...due.take(drillDuePerBlock).map((c) => _stepFor(c)!),
+      ...fresh.map(Step.drill),
+    ]..shuffle(_rnd);
+    if (steps.isEmpty) return steps;
+    return [const Step.announce(Earcon.drill), ...steps];
   }
 }

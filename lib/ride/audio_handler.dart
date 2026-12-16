@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,9 @@ import 'package:just_audio/just_audio.dart';
 
 import '../data/audio_cache.dart';
 import '../data/db.dart';
+import '../data/drills_repository.dart';
 import '../data/lessons_repository.dart';
+import '../data/tts_cache.dart';
 import '../speech/answer_check.dart';
 import '../speech/speech_check.dart';
 import '../srs/scheduler.dart';
@@ -38,6 +41,8 @@ class RideHandler extends BaseAudioHandler {
     required this.repo,
     required this.audio,
     required this.db,
+    required this.tts,
+    this.drills = const [],
     SrsScheduler? srs,
   }) : srs = srs ?? SrsScheduler() {
     _clicks = ClickCounter(_onClicks);
@@ -47,12 +52,14 @@ class RideHandler extends BaseAudioHandler {
   final LessonsRepository repo;
   final AudioCache audio;
   final AppDb db;
+  final TtsCache tts;
+  final List<Drill> drills;
   final SrsScheduler srs;
 
   final _player = AudioPlayer();
   final _fx = AudioPlayer();
   final _probe = AudioPlayer();
-  final _nlDurations = <String, Duration>{};
+  final _durations = <String, Duration>{};
   late final ClickCounter _clicks;
 
   SessionComposer? _composer;
@@ -93,6 +100,8 @@ class RideHandler extends BaseAudioHandler {
       newAllowance: (_settings.newPerDay - introduced).clamp(0, 1 << 30),
       clock: DateTime.now,
       mistakes: await db.mistakeCounts(now.subtract(const Duration(days: 14))),
+      drills: drills,
+      drillReady: (d) => tts.hasAll(d.texts),
     );
     _length = length;
     _active
@@ -142,27 +151,37 @@ class RideHandler extends BaseAudioHandler {
   Future<void> _playStep(_Run run, Object token) async {
     final step = run.step;
     final row = step.row;
-    final nl = row == null ? Duration.zero : await _nlDuration(row.id);
+    final drill = step.drill;
+    // Pauses follow the length of the Dutch answer.
+    final answer = row != null
+        ? audio.file(AudioLang.nl, row.id)
+        : drill != null
+            ? tts.file(drill.answerNl)
+            : null;
+    final nl = answer == null ? Duration.zero : await _duration(answer.path);
     final pause = computePause(nl, multiplier: _settings.pauseMultiplier);
     AudioSource source(Segment seg) => switch (seg) {
           ClipSeg(:final lang) => AudioSource.file(audio.file(lang, row!.id).path),
+          TtsSeg(:final text) => AudioSource.file(tts.file(text).path),
           GapSeg(:final duration) => SilenceAudioSource(duration: duration),
           PauseSeg() => SilenceAudioSource(duration: pause),
           EarconSeg(:final earcon) => AudioSource.asset(earcon.asset),
         };
     final segments = step.segments;
     final speech = _speech;
-    if (speech == null || step.kind != StepKind.recall) {
+    final expected = step.expected;
+    final listenAt = segments.indexWhere((s) => s is PauseSeg);
+    if (speech == null || expected.isEmpty || listenAt < 0) {
       await _playSources(segments.map(source).toList(), token);
       return;
     }
-    // Speech check: FA → listen (instead of the silent pause) → result
-    // earcon → NL answer → repeat pause.
-    await _playSources([source(segments[0])], token);
+    // Speech check: prompt → listen (instead of the first silent pause) →
+    // result earcon → Dutch answer → repeat pause.
+    await _playSources(segments.take(listenAt).map(source).toList(), token);
     if (!identical(token, _token)) return;
     final heard = await speech.listen(pause + const Duration(seconds: 1));
     if (!identical(token, _token)) return;
-    final score = bestSimilarity(row!.nl, heard);
+    final score = expected.map((e) => bestSimilarity(e, heard)).reduce(max);
     final verdict = verdictFor(score);
     run
       ..heard = heard.firstOrNull
@@ -175,7 +194,7 @@ class RideHandler extends BaseAudioHandler {
     await _playSources([
       if (verdict == Verdict.correct) AudioSource.asset(Earcon.correct.asset),
       if (verdict == Verdict.almost) AudioSource.asset(Earcon.almost.asset),
-      ...segments.skip(2).map(source),
+      ...segments.skip(listenAt + 1).map(source),
     ], token);
   }
 
@@ -188,21 +207,22 @@ class RideHandler extends BaseAudioHandler {
         (s) => s == ProcessingState.completed || s == ProcessingState.idle);
   }
 
-  Future<Duration> _nlDuration(String id) async {
-    final known = _nlDurations[id];
+  Future<Duration> _duration(String path) async {
+    final known = _durations[path];
     if (known != null) return known;
-    final d = await _probe.setFilePath(audio.file(AudioLang.nl, id).path) ?? Duration.zero;
-    return _nlDurations[id] = d;
+    final d = await _probe.setFilePath(path) ?? Duration.zero;
+    return _durations[path] = d;
   }
 
   /// Applies [grade] to a finished or pressed step (Learn: creates the cards).
   Future<void> _complete(_Run run, Grade grade) async {
     final step = run.step;
-    final row = step.row;
-    if (row == null) return;
+    final id = step.itemId;
+    if (id == null) return;
     final now = DateTime.now();
     if (step.kind == StepKind.learn) {
-      for (final dir in CardDir.values) {
+      final row = step.row!;
+      for (final dir in [CardDir.production, CardDir.recognition]) {
         final key = cardKey(row.id, dir);
         if (_cards.containsKey(key)) continue;
         final c = _cards[key] = srs.newCard(row.id, dir, now);
@@ -213,7 +233,7 @@ class RideHandler extends BaseAudioHandler {
     if (run.graded) return;
     run.graded = true;
     final key = step.cardKeyOrNull!;
-    final card = srs.review(_cards[key] ?? srs.newCard(row.id, step.dir!, now), grade, now);
+    final card = srs.review(_cards[key] ?? srs.newCard(id, step.dir!, now), grade, now);
     _cards[key] = card;
     _composer?.onGraded(step, grade);
     await db.saveCard(card);
@@ -341,8 +361,12 @@ class RideHandler extends BaseAudioHandler {
     final row = step.row;
     final left = _length - _active.elapsed;
     mediaItem.add(MediaItem(
-      id: row?.id ?? step.kind.name,
-      title: row == null ? 'FietsDutch' : 'Les ${row.lesson} · ${step.kind.name}',
+      id: step.itemId ?? step.kind.name,
+      title: row != null
+          ? 'Les ${row.lesson} · ${step.kind.name}'
+          : step.drill != null
+              ? 'Drill · les ${step.drill!.unlockAfterLesson}'
+              : 'FietsDutch',
       artist: '${left.inMinutes.clamp(0, 999)} min left',
     ));
   }

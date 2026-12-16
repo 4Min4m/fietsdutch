@@ -1,4 +1,5 @@
 import '../data/audio_cache.dart';
+import '../data/drills_repository.dart';
 import '../data/lessons_repository.dart';
 import '../srs/scheduler.dart';
 import 'earcons.dart';
@@ -37,39 +38,65 @@ class PauseSeg extends Segment {
   const PauseSeg();
 }
 
+/// Dutch TTS audio of [text] (drills).
+class TtsSeg extends Segment {
+  const TtsSeg(this.text);
+  final String text;
+}
+
 class EarconSeg extends Segment {
   const EarconSeg(this.earcon);
   final Earcon earcon;
 }
 
-enum StepKind { learn, recall, listen, announce }
+enum StepKind { learn, recall, listen, drill, announce }
 
 class Step {
   const Step.learn(LessonRow this.row)
       : kind = StepKind.learn,
-        earcon = null;
+        earcon = null,
+        drill = null;
   const Step.recall(LessonRow this.row)
       : kind = StepKind.recall,
-        earcon = null;
+        earcon = null,
+        drill = null;
   const Step.listen(LessonRow this.row)
       : kind = StepKind.listen,
+        earcon = null,
+        drill = null;
+  const Step.drill(Drill this.drill)
+      : kind = StepKind.drill,
+        row = null,
         earcon = null;
   const Step.announce(Earcon this.earcon)
       : kind = StepKind.announce,
-        row = null;
+        row = null,
+        drill = null;
 
   final StepKind kind;
   final LessonRow? row;
+  final Drill? drill;
   final Earcon? earcon;
+
+  /// Row id or drill id.
+  String? get itemId => row?.id ?? drill?.id;
+
+  /// Answers the speech check compares with (empty: no speech check).
+  List<String> get expected => switch (kind) {
+        StepKind.recall => [row!.nl],
+        StepKind.drill => drill!.accept,
+        _ => const [],
+      };
 
   /// The card this step reviews, or null for Learn / announce steps.
   CardDir? get dir => switch (kind) {
         StepKind.recall => CardDir.production,
         StepKind.listen => CardDir.recognition,
+        StepKind.drill => CardDir.drill,
         _ => null,
       };
 
-  String? get cardKeyOrNull => dir == null ? null : cardKey(row!.id, dir!);
+  String? get cardKeyOrNull => dir == null ? null : cardKey(itemId!, dir!);
 
   List<Segment> get segments => switch (kind) {
         // FA → gap → NL → pause (shadow) → NL → pause (shadow)
@@ -95,9 +122,19 @@ class Step {
             ClipSeg(AudioLang.fa),
             GapSeg(listenGradingWindow),
           ],
+        // NL base → gap → NL cue → pause (say the new sentence) → NL answer
+        // → pause (repeat = grading window). Pauses follow the answer length.
+        StepKind.drill => [
+            TtsSeg(drill!.baseNl),
+            const GapSeg(learnGap),
+            TtsSeg(drill!.cueNl),
+            const PauseSeg(),
+            TtsSeg(drill!.answerNl),
+            const PauseSeg(),
+          ],
         StepKind.announce => [EarconSeg(earcon!)],
       };
 
   @override
-  String toString() => '${kind.name}(${row?.id ?? earcon?.name})';
+  String toString() => '${kind.name}(${itemId ?? earcon?.name})';
 }

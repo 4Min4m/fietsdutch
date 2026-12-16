@@ -40,6 +40,7 @@ dependencies:
   fsrs: ^2.0.1
   path: ^1.9.1
   speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:
@@ -59,6 +60,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/data/lessons.json
+    - assets/data/drills.json
     - assets/sounds/
 
   # To add assets to your application, add an assets section, like this:

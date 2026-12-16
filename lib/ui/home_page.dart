@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/audio_cache.dart';
 import '../data/db.dart';
+import '../data/drills_repository.dart';
 import '../data/lessons_repository.dart';
+import '../data/tts_cache.dart';
 import '../ride/audio_handler.dart';
 import '../speech/speech_check.dart';
 import '../srs/scheduler.dart';
@@ -18,12 +20,16 @@ class HomePage extends StatefulWidget {
     required this.audio,
     required this.db,
     required this.ride,
+    required this.tts,
+    required this.drills,
   });
 
   final LessonsRepository repo;
   final AudioCache audio;
   final AppDb db;
   final RideHandler ride;
+  final TtsCache tts;
+  final List<Drill> drills;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -39,6 +45,8 @@ class _HomePageState extends State<HomePage> {
   /// Lesson number → download progress (0..1) while downloading.
   final Map<int, double> _downloading = {};
   bool _downloadingAll = false;
+  bool _preparingDrills = false;
+  bool _noDutchVoiceShown = false;
 
   @override
   void initState() {
@@ -63,6 +71,40 @@ class _HomePageState extends State<HomePage> {
         _cards = c;
         _mistakes = m;
       });
+      _prepareDrills();
+    }
+  }
+
+  /// Lessons 1..n fully introduced.
+  int get _completedLessons {
+    var n = 0;
+    for (final l in widget.repo.lessons) {
+      if (_learned(l) < l.rows.length) break;
+      n = l.number;
+    }
+    return n;
+  }
+
+  /// Drills of completed lessons (and the next one) whose audio is ready.
+  Iterable<Drill> get _soonDrills =>
+      widget.drills.where((d) => d.unlockAfterLesson <= _completedLessons + 1);
+
+  /// Renders TTS audio for drills that will unlock soon, in the background.
+  Future<void> _prepareDrills() async {
+    if (_preparingDrills || widget.ride.running.value) return;
+    final texts = [for (final d in _soonDrills) ...d.texts];
+    if (widget.tts.hasAll(texts)) return;
+    _preparingDrills = true;
+    final ok = await widget.tts.prepare(texts);
+    _preparingDrills = false;
+    if (!mounted) return;
+    setState(() {});
+    if (!ok && !_noDutchVoiceShown) {
+      _noDutchVoiceShown = true;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          duration: Duration(seconds: 8),
+          content: Text('Drills need a Dutch voice: Android settings → Text-to-speech → '
+              'install Dutch (Nederlands).')));
     }
   }
 
@@ -212,7 +254,8 @@ class _HomePageState extends State<HomePage> {
                         ),
                 ),
                 const SizedBox(height: 12),
-                Text('Learned $learned / $total rows · $due due now'),
+                Text('Learned $learned / $total rows · $due due now · '
+                    '${widget.drills.where((d) => d.unlockAfterLesson <= _completedLessons && widget.tts.hasAll(d.texts)).length} drills'),
                 const SizedBox(height: 4),
                 const Text(
                   'Headset: 1× pause/resume · 2× easy/skip · 3× wrong (again). '
