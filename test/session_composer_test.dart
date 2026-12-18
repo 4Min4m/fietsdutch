@@ -73,24 +73,28 @@ List<Step> take(SessionComposer c, int n) => [
     ];
 
 void main() {
-  test('first session: lesson chime, then triplets of Learn followed by Recall', () {
+  test('first session: new rows in chunks of 6, triplets of Learn followed by Recall', () {
     final c = composer(lessons: makeLessons(2));
-    final steps = take(c, 1 + 18 * 2);
-    expect(steps.first.kind, StepKind.announce);
-    expect(steps.first.earcon, Earcon.lesson);
-    final body = steps.skip(1).toList();
-    for (var t = 0; t < 6; t++) {
-      final block = body.sublist(t * 6, t * 6 + 6);
-      final ids = {for (var i = 0; i < 3; i++) 'L1-${t * 3 + i}'};
-      expect(block.take(3).map((s) => s.kind), everyElement(StepKind.learn));
-      expect(block.take(3).map((s) => s.row!.id).toList(), ids.toList()); // in order
-      expect(block.skip(3).map((s) => s.kind), everyElement(StepKind.recall));
-      expect(block.skip(3).map((s) => s.row!.id).toSet(), ids);
+    final steps = take(c, 3 * 13);
+    for (var chunk = 0; chunk < 3; chunk++) {
+      final announce = steps[chunk * 13];
+      expect(announce.earcon, Earcon.lesson);
+      expect(announce.say, chunk == 0 ? 'Les 1' : 'Nieuwe zinnen');
+      final body = steps.sublist(chunk * 13 + 1, chunk * 13 + 13);
+      for (var t = 0; t < 2; t++) {
+        final block = body.sublist(t * 6, t * 6 + 6);
+        final first = chunk * 6 + t * 3;
+        final ids = [for (var i = 0; i < 3; i++) 'L1-${first + i}'];
+        expect(block.take(3).map((s) => s.kind), everyElement(StepKind.learn));
+        expect(block.take(3).map((s) => s.row!.id).toList(), ids); // in order
+        expect(block.skip(3).map((s) => s.kind), everyElement(StepKind.recall));
+        expect(block.skip(3).map((s) => s.row!.id).toSet(), ids.toSet());
+      }
     }
     expect(c.newLeft, 0);
   });
 
-  test('never more than the daily allowance of new rows', () {
+  test('daily allowance first; extra new rows only once nothing is due', () {
     final c = composer(lessons: makeLessons(3), newAllowance: 5);
     final steps = <Step>[];
     for (var i = 0; i < 200; i++) {
@@ -99,9 +103,29 @@ void main() {
       steps.add(s);
       play(c, s);
     }
-    expect(steps.where((s) => s.kind == StepKind.learn).length, 5);
+    final learnIdx = [
+      for (var i = 0; i < steps.length; i++)
+        if (steps[i].kind == StepKind.learn) i,
+    ];
+    expect(learnIdx.length, greaterThan(5)); // the ride keeps moving forward
     // A partial last triplet still gets its Recall steps.
-    expect(steps.where((s) => s.kind == StepKind.recall && s.row!.id == 'L1-4'), isNotEmpty);
+    expect(steps.take(learnIdx[5]).where((s) => s.kind == StepKind.recall && s.row!.id == 'L1-4'),
+        isNotEmpty);
+    // The due Listen reviews of the first 5 rows come before any extra row.
+    final listens = steps.take(learnIdx[5]).where((s) => s.kind == StepKind.listen);
+    expect(listens.map((s) => s.row!.id).toSet(), {for (var i = 0; i < 5; i++) 'L1-$i'});
+  });
+
+  test('no new rows at all with an allowance of 0', () {
+    final lessons = makeLessons(1);
+    final cards = {
+      cardKey('L1-0', CardDir.production):
+          srs.review(srs.newCard('L1-0', CardDir.production, now), Grade.easy, now),
+    };
+    final c = composer(lessons: lessons, cards: cards, newAllowance: 0);
+    final steps = take(c, 30);
+    expect(steps.where((s) => s.kind == StepKind.learn), isEmpty);
+    expect(steps.where((s) => s.kind == StepKind.recall), isNotEmpty); // extra practice
   });
 
   test('continues with the first lesson that has unlearned rows', () {
@@ -170,16 +194,16 @@ void main() {
     }
   });
 
-  test('after new material, interleaved review mixes Recall and Listen of today\'s rows', () {
+  test('after a new chunk, review plays only due cards (Listen of the new rows)', () {
     final c = composer(lessons: makeLessons(2));
-    for (var i = 0; i < 1 + 36; i++) {
+    for (var i = 0; i < 13; i++) {
       play(c, c.next()!);
     }
-    final block = take(c, 16);
+    final block = take(c, 7);
     expect(block.first.earcon, Earcon.review);
-    final kinds = block.skip(1).map((s) => s.kind).toSet();
-    expect(kinds, containsAll([StepKind.recall, StepKind.listen]));
-    expect(block.skip(1).every((s) => s.row!.lesson == 1), isTrue);
+    // Recall cards were just graded Good: not due yet. Recognition cards are new.
+    expect(block.skip(1).map((s) => s.kind), everyElement(StepKind.listen));
+    expect(block.skip(1).map((s) => s.row!.id).toSet(), {for (var i = 0; i < 6; i++) 'L1-$i'});
   });
 
   test('session keeps going (extra practice) when nothing is due', () {

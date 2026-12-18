@@ -55,20 +55,26 @@ class Step {
   const Step.learn(LessonRow this.row)
       : kind = StepKind.learn,
         earcon = null,
-        drill = null;
+        drill = null,
+        say = null;
   const Step.recall(LessonRow this.row)
       : kind = StepKind.recall,
         earcon = null,
-        drill = null;
+        drill = null,
+        say = null;
   const Step.listen(LessonRow this.row)
       : kind = StepKind.listen,
         earcon = null,
-        drill = null;
+        drill = null,
+        say = null;
   const Step.drill(Drill this.drill)
       : kind = StepKind.drill,
         row = null,
-        earcon = null;
-  const Step.announce(Earcon this.earcon)
+        earcon = null,
+        say = null;
+  /// A block announcement: an earcon, or the spoken Dutch cue [say]
+  /// (e.g. "Les 2") when its TTS audio exists.
+  const Step.announce(Earcon this.earcon, {this.say})
       : kind = StepKind.announce,
         row = null,
         drill = null;
@@ -77,6 +83,7 @@ class Step {
   final LessonRow? row;
   final Drill? drill;
   final Earcon? earcon;
+  final String? say;
 
   /// Row id or drill id.
   String? get itemId => row?.id ?? drill?.id;
