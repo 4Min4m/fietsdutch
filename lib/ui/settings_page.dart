@@ -117,8 +117,13 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           const Text('Audio: 50LANGUAGES / book2, CC BY-NC-ND. '
               'Files are downloaded from book2.nl for personal use and not modified.',
               style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          const Text('Version $appVersion', style: TextStyle(fontSize: 12)),
         ],
       ),
     );
   }
 }
+
+/// Set by CI (`--dart-define=APP_VERSION=1.0.<run>`); "dev" for local builds.
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');

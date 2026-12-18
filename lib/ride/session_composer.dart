@@ -9,12 +9,15 @@ import 'steps.dart';
 /// Builds a ride session block by block (SPEC §3.1):
 ///
 /// 1. Warm-up: due reviews (max ~10 min).
-/// 2. New material: next unlearned rows (up to the daily allowance) as Learn
-///    steps in triplets, each triplet followed by Recall steps of that triplet.
 /// 1b. Weak items: cards with repeated mistakes in the last weeks (Phase 2).
-/// 3. Interleaved review: due items + today's new items (Recall and Listen).
+/// 2. New material in chunks of [newChunk] rows: Learn steps in triplets,
+///    each triplet followed by Recall steps of that triplet.
+/// 3. Review: cards that FSRS says are due (its learning steps bring new
+///    rows back after ~1 and ~10 minutes).
 /// 4. Drills (Phase 3): due drills + new drills of completed lessons.
-/// 5. Repeat 2–4 until the session ends.
+/// 5. Repeat 2–4. When nothing is due, more new rows follow even past the
+///    daily allowance; only when no new rows can be played, extra practice
+///    on the weakest cards (not seen in the last [cooldown]).
 ///
 /// The composer is re-planned on the fly: each block is built only when the
 /// previous one is used up, from the live [cards] map (which the player
@@ -31,6 +34,7 @@ class SessionComposer {
     bool Function(Drill)? drillReady,
     Random? random,
   })  : _newLeft = newAllowance,
+        _bonusAllowed = newAllowance > 0,
         drillReady = drillReady ?? ((_) => true),
         _rnd = random ?? Random();
 
@@ -53,13 +57,15 @@ class SessionComposer {
   final Random _rnd;
 
   int _newLeft;
+  /// A daily allowance of 0 means "no new rows": then no bonus rows either.
+  final bool _bonusAllowed;
   bool _warmupDone = false;
   bool _weakDone = false;
   /// Rotation over the repeating blocks: new, interleaved, drills.
   int _turn = 0;
   final Set<String> _emittedDrills = {};
   final List<Step> _queue = [];
-  final List<LessonRow> _sessionNew = [];
+  final Map<String, DateTime> _lastSeen = {};
   final Set<String> _emittedNew = {};
   final List<String> _recent = [];
 
@@ -67,7 +73,10 @@ class SessionComposer {
   static const warmupBudget = Duration(minutes: 10);
   static const _estRecall = Duration(seconds: 12);
   static const _estListen = Duration(seconds: 8);
-  static const interleavedSize = 15;
+  static const interleavedSize = 12;
+  static const newChunk = 6;
+  static const extraSize = 8;
+  static const cooldown = Duration(minutes: 10);
   static const _recentWindow = 6;
   static const weakMinMistakes = 2;
   static const weakBlockSize = 8;
@@ -84,6 +93,7 @@ class SessionComposer {
     final s = _queue.removeAt(0);
     final key = s.cardKeyOrNull ?? (s.kind == StepKind.learn ? s.itemId : null);
     if (key != null) {
+      _lastSeen[key] = clock();
       _recent.add(key);
       if (_recent.length > _recentWindow) _recent.removeAt(0);
     }
@@ -115,7 +125,7 @@ class SessionComposer {
         return;
       }
     }
-    // Rotate new material → interleaved review → drills, skipping empty ones.
+    // Rotate new material → review → drills, skipping empty ones.
     final blocks = [_newBlock, _interleaved, _drillBlock];
     for (var i = 0; i < blocks.length; i++) {
       final t = (_turn + i) % blocks.length;
@@ -123,6 +133,18 @@ class SessionComposer {
       if (block.isNotEmpty) {
         _turn = t + 1;
         _queue.addAll(block);
+        return;
+      }
+    }
+    // Nothing due: keep moving forward rather than looping over known rows.
+    for (final block in [
+      () => _newBlock(bonus: true),
+      () => _extraPractice(useCooldown: true),
+      () => _extraPractice(useCooldown: false),
+    ]) {
+      final b = block();
+      if (b.isNotEmpty) {
+        _queue.addAll(b);
         return;
       }
     }
@@ -186,20 +208,26 @@ class SessionComposer {
     return [const Step.announce(Earcon.weak), ...steps];
   }
 
-  /// Next unlearned rows of the first lesson that still has any, limited by
-  /// the daily allowance. Empty when that lesson's audio is not downloaded.
-  List<Step> _newBlock() {
-    if (_newLeft <= 0) return const [];
+  /// The next [newChunk] unlearned rows of the first lesson that still has
+  /// any, within the daily allowance unless [bonus]. Empty when that
+  /// lesson's audio is not downloaded.
+  List<Step> _newBlock({bool bonus = false}) {
+    if (bonus ? !_bonusAllowed : _newLeft <= 0) return const [];
     bool learned(LessonRow r) =>
         cards.containsKey(cardKey(r.id, CardDir.production)) || _emittedNew.contains(r.id);
     final lesson = lessons.where((l) => l.rows.any((r) => !learned(r))).firstOrNull;
     if (lesson == null || !isAvailable(lesson)) return const [];
-    final rows = lesson.rows.where((r) => !learned(r)).take(_newLeft).toList();
-    _newLeft -= rows.length;
+    final rows = lesson.rows
+        .where((r) => !learned(r))
+        .take(bonus ? newChunk : min(newChunk, _newLeft))
+        .toList();
+    _newLeft = max(0, _newLeft - rows.length);
     _emittedNew.addAll(rows.map((r) => r.id));
-    _sessionNew.addAll(rows);
 
-    final steps = <Step>[const Step.announce(Earcon.lesson)];
+    final steps = <Step>[
+      Step.announce(Earcon.lesson,
+          say: rows.first.index == 0 ? 'Les ${lesson.number}' : 'Nieuwe zinnen'),
+    ];
     for (var i = 0; i < rows.length;) {
       final t = rows[i].triplet;
       final group = rows.skip(i).takeWhile((r) => r.triplet == t).toList();
@@ -210,44 +238,41 @@ class SessionComposer {
     return steps;
   }
 
+  /// Cards that are due, oldest first.
   List<Step> _interleaved() {
     final now = clock();
     final queued = _queue.map((s) => s.cardKeyOrNull).toSet();
-    bool ok(SrsCard c, {bool allowRecent = false}) =>
-        !queued.contains(c.key) &&
-        (allowRecent || !_recent.contains(c.key)) &&
-        _playable(c);
-
-    final picked = <String, Step>{};
-    void pick(SrsCard c) => picked[c.key] = _stepFor(c)!;
-
-    // Due items first.
-    final due = cards.values.where((c) => c.isDue(now) && ok(c)).toList()
+    final due = cards.values
+        .where((c) =>
+            c.isDue(now) && !queued.contains(c.key) && !_recent.contains(c.key) && _playable(c))
+        .toList()
       ..sort((a, b) => a.due.compareTo(b.due));
-    due.take(interleavedSize - 5).forEach(pick);
+    final steps = [for (final c in due.take(interleavedSize)) _stepFor(c)!]..shuffle(_rnd);
+    if (steps.isEmpty) return steps;
+    return [const Step.announce(Earcon.review), ...steps];
+  }
 
-    // Today's new rows again, as Recall or Listen.
-    final fresh = [
-      for (final r in _sessionNew)
-        for (final dir in CardDir.values)
-          if (cards[cardKey(r.id, dir)] case final c? when ok(c) && !picked.containsKey(c.key)) c,
-    ]..shuffle(_rnd);
-    fresh.take(interleavedSize - picked.length).forEach(pick);
-
-    // Nothing due and nothing new: extra practice on the weakest known items.
-    if (picked.length < 5) {
-      for (final allowRecent in [false, true]) {
-        final pool = cards.values
-            .where((c) => ok(c, allowRecent: allowRecent) && !picked.containsKey(c.key))
-            .toList()
-          ..sort((a, b) => a.stability.compareTo(b.stability));
-        final weakest = pool.take(30).toList()..shuffle(_rnd);
-        weakest.take(10 - picked.length).forEach(pick);
-        if (picked.isNotEmpty) break;
-      }
+  /// Weakest known cards (lowest stability), when nothing else can be played.
+  List<Step> _extraPractice({required bool useCooldown}) {
+    final now = clock();
+    bool rested(SrsCard c) {
+      final seen = _lastSeen[c.key];
+      return seen == null || now.difference(seen) >= cooldown;
     }
-    if (picked.isEmpty) return const [];
-    final steps = picked.values.toList()..shuffle(_rnd);
+
+    final queued = _queue.map((s) => s.cardKeyOrNull).toSet();
+    final pool = cards.values
+        .where((c) =>
+            !queued.contains(c.key) &&
+            !_recent.contains(c.key) &&
+            (!useCooldown || rested(c)) &&
+            _playable(c))
+        .toList()
+      ..sort((a, b) => a.stability.compareTo(b.stability));
+    final steps = [
+      for (final c in (pool.take(30).toList()..shuffle(_rnd)).take(extraSize)) _stepFor(c)!,
+    ];
+    if (steps.isEmpty) return steps;
     return [const Step.announce(Earcon.review), ...steps];
   }
 

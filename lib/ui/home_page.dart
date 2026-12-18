@@ -6,9 +6,11 @@ import '../data/drills_repository.dart';
 import '../data/lessons_repository.dart';
 import '../data/tts_cache.dart';
 import '../ride/audio_handler.dart';
+import '../ride/earcons.dart';
 import '../speech/speech_check.dart';
 import '../srs/scheduler.dart';
 import 'battery.dart';
+import 'help_page.dart';
 import 'lesson_page.dart';
 import 'ride_controls.dart';
 import 'settings_page.dart';
@@ -89,10 +91,15 @@ class _HomePageState extends State<HomePage> {
   Iterable<Drill> get _soonDrills =>
       widget.drills.where((d) => d.unlockAfterLesson <= _completedLessons + 1);
 
-  /// Renders TTS audio for drills that will unlock soon, in the background.
+  /// Renders TTS audio for the spoken ride cues and for drills that will
+  /// unlock soon, in the background.
   Future<void> _prepareDrills() async {
     if (_preparingDrills || widget.ride.running.value) return;
-    final texts = [for (final d in _soonDrills) ...d.texts];
+    final next = _completedLessons;
+    final texts = [
+      ...cueTexts([for (final l in widget.repo.lessons) if (l.number <= next + 3) l.number]),
+      for (final d in _soonDrills) ...d.texts,
+    ];
     if (widget.tts.hasAll(texts)) return;
     _preparingDrills = true;
     final ok = await widget.tts.prepare(texts);
@@ -103,7 +110,7 @@ class _HomePageState extends State<HomePage> {
       _noDutchVoiceShown = true;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           duration: Duration(seconds: 8),
-          content: Text('Drills need a Dutch voice: Android settings → Text-to-speech → '
+          content: Text('Spoken cues and drills need a Dutch voice: Android settings → Text-to-speech → '
               'install Dutch (Nederlands).')));
     }
   }
@@ -206,6 +213,12 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: const Text('FietsDutch'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'How it works',
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute<void>(builder: (_) => HelpPage(tts: widget.tts))),
+          ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () async {

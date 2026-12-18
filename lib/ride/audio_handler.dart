@@ -47,6 +47,10 @@ class RideHandler extends BaseAudioHandler {
   }) : srs = srs ?? SrsScheduler() {
     _clicks = ClickCounter(_onClicks);
     playbackState.add(PlaybackState());
+    _player.currentIndexStream.listen((i) {
+      final label = i == null || i >= _labels.length ? null : _labels[i];
+      if (label != null) phase.value = label;
+    });
   }
 
   final LessonsRepository repo;
@@ -80,6 +84,18 @@ class RideHandler extends BaseAudioHandler {
 
   /// The step being played, for the on-screen ride controls.
   final current = ValueNotifier<Step?>(null);
+
+  /// What the rider should be doing right now ("Your turn: say it in Dutch").
+  final phase = ValueNotifier<String>('');
+
+  /// The last button action and when, so the screen can confirm it.
+  final lastAction = ValueNotifier<(String, DateTime)?>(null);
+
+  /// Whether the speech check is on for this ride.
+  bool get speechOn => _speech != null;
+
+  /// Phase labels of the sources being played, by playlist index.
+  List<String?> _labels = const [];
 
   /// Speech check for Recall steps, or null when off / not available.
   SpeechCheck? _speech;
@@ -165,20 +181,23 @@ class RideHandler extends BaseAudioHandler {
           TtsSeg(:final text) => AudioSource.file(tts.file(text).path),
           GapSeg(:final duration) => SilenceAudioSource(duration: duration),
           PauseSeg() => SilenceAudioSource(duration: pause),
-          EarconSeg(:final earcon) => AudioSource.asset(earcon.asset),
+          EarconSeg(:final earcon) => _cue(earcon, say: step.say),
         };
     final segments = step.segments;
+    final phases = step.phases;
     final speech = _speech;
     final expected = step.expected;
     final listenAt = segments.indexWhere((s) => s is PauseSeg);
     if (speech == null || expected.isEmpty || listenAt < 0) {
-      await _playSources(segments.map(source).toList(), token);
+      await _playSources(segments.map(source).toList(), token, phases);
       return;
     }
     // Speech check: prompt → listen (instead of the first silent pause) →
     // result earcon → Dutch answer → repeat pause.
-    await _playSources(segments.take(listenAt).map(source).toList(), token);
+    await _playSources(
+        segments.take(listenAt).map(source).toList(), token, phases.take(listenAt).toList());
     if (!identical(token, _token)) return;
+    phase.value = 'Listening… say it in Dutch';
     final heard = await speech.listen(pause + const Duration(seconds: 1));
     if (!identical(token, _token)) return;
     final score = expected.map((e) => bestSimilarity(e, heard)).reduce(max);
@@ -191,15 +210,32 @@ class RideHandler extends BaseAudioHandler {
         Verdict.almost => Grade.hard,
         Verdict.wrong => Grade.again,
       };
+    final result = switch (verdict) {
+      Verdict.correct => '✓ Correct',
+      Verdict.almost => '≈ Almost',
+      Verdict.wrong => '✗ Not quite (comes back soon)',
+    };
+    phase.value = '$result · heard: "${run.heard ?? '—'}"';
+    final rest = segments.skip(listenAt + 1).toList();
+    final restPhases = phases.skip(listenAt + 1).toList();
+    final cue = switch (verdict) {
+      Verdict.correct => Earcon.correct,
+      Verdict.almost => Earcon.almost,
+      Verdict.wrong => null,
+    };
     await _playSources([
-      if (verdict == Verdict.correct) AudioSource.asset(Earcon.correct.asset),
-      if (verdict == Verdict.almost) AudioSource.asset(Earcon.almost.asset),
-      ...segments.skip(listenAt + 1).map(source),
-    ], token);
+      if (cue != null) _cue(cue),
+      ...rest.map(source),
+    ], token, [
+      if (cue != null) null,
+      ...restPhases,
+    ]);
   }
 
-  Future<void> _playSources(List<AudioSource> sources, Object token) async {
+  Future<void> _playSources(
+      List<AudioSource> sources, Object token, List<String?> labels) async {
     if (!identical(token, _token)) return;
+    _labels = labels;
     await _player.setAudioSources(sources);
     if (!identical(token, _token)) return;
     unawaited(_player.play());
@@ -243,7 +279,8 @@ class RideHandler extends BaseAudioHandler {
   Future<void> _finish() async {
     _token = Object();
     try {
-      await _player.setAudioSource(AudioSource.asset(Earcon.end.asset));
+      phase.value = 'Ride finished';
+      await _player.setAudioSource(_cue(Earcon.end));
       unawaited(_player.play());
       await _player.processingStateStream.firstWhere(
           (s) => s == ProcessingState.completed || s == ProcessingState.idle);
@@ -257,10 +294,20 @@ class RideHandler extends BaseAudioHandler {
     unawaited(_player.stop());
   }
 
-  void _earcon(Earcon e) {
+  /// The spoken Dutch cue ([say] or [Earcon.spoken]) when its TTS audio is
+  /// on the device, else the beep.
+  AudioSource _cue(Earcon e, {String? say}) {
+    final text = say ?? e.spoken;
+    if (text != null && tts.has(text)) return AudioSource.file(tts.file(text).path);
+    return AudioSource.asset(e.asset);
+  }
+
+  /// Press feedback: a cue on the second player, and a line on screen.
+  void _earcon(Earcon e, String action) {
+    lastAction.value = (action, DateTime.now());
     unawaited(() async {
       try {
-        await _fx.setAsset(e.asset);
+        await _fx.setAudioSource(_cue(e));
         await _fx.play();
       } catch (_) {}
     }());
@@ -299,7 +346,8 @@ class RideHandler extends BaseAudioHandler {
     _resume = Completer<void>();
     _active.stop();
     _interrupt();
-    _earcon(Earcon.pause);
+    _earcon(Earcon.pause, '⏸ Paused – press once to continue');
+    phase.value = 'Paused';
     _setState(playing: false);
   }
 
@@ -309,7 +357,7 @@ class RideHandler extends BaseAudioHandler {
     if (!_running || !_paused) return;
     _paused = false;
     _active.start();
-    _earcon(Earcon.resume);
+    _earcon(Earcon.resume, '▶ Continue – the item starts again');
     _setState(playing: true);
     _resume.complete();
   }
@@ -319,7 +367,7 @@ class RideHandler extends BaseAudioHandler {
   Future<void> skipToNext() async {
     final run = _current;
     if (!_running || _paused || run == null) return;
-    _earcon(Earcon.easy);
+    _earcon(Earcon.easy, '✓ Easy – skipped, comes back much later');
     _current = null;
     _interrupt();
     await _complete(run, Grade.easy);
@@ -330,7 +378,7 @@ class RideHandler extends BaseAudioHandler {
   Future<void> skipToPrevious() async {
     final run = _current;
     if (!_running || _paused || run == null) return;
-    _earcon(Earcon.again);
+    _earcon(Earcon.again, '✗ Again – replaying now, comes back soon');
     _interrupt(); // the loop replays _current
     await _complete(run, Grade.again);
   }
@@ -345,6 +393,8 @@ class RideHandler extends BaseAudioHandler {
     if (!_resume.isCompleted) _resume.complete();
     running.value = false;
     current.value = null;
+    phase.value = '';
+    lastAction.value = null;
     unawaited(_speech?.stop());
     _speech = null;
     playbackState.add(playbackState.value.copyWith(

@@ -42,6 +42,8 @@ EARCONS = {
     "weak": tone(392, 110) + gap(40) + tone(392, 110) + gap(40) + tone(330, 180),
     # drill block (quick rising arpeggio)
     "drill": tone(523, 70) + tone(784, 70) + tone(1047, 70) + tone(1568, 120),
+    # your turn to speak (soft, short)
+    "turn": tone(1175, 45, vol=0.3),
     # end of session
     "end": tone(784, 150) + tone(659, 150) + tone(523, 300),
 }
