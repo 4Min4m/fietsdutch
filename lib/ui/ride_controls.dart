@@ -6,72 +6,101 @@ import '../ride/steps.dart';
 
 /// Big on-screen buttons for a running ride, for use without a headset.
 /// They do the same as the headset presses (and the lock-screen
-/// notification buttons ⏮ ⏯ ⏭).
+/// notification buttons ⏮ ⏯ ⏭). Above them: what is happening now and
+/// what the last press did.
 class RideControls extends StatelessWidget {
   const RideControls({super.key, required this.ride});
 
   final RideHandler ride;
 
   static const _labels = {
-    StepKind.learn: 'New: listen and repeat',
-    StepKind.recall: 'Say it in Dutch',
-    StepKind.listen: 'What does it mean?',
-    StepKind.drill: 'Drill: change the sentence',
+    StepKind.learn: 'New sentence',
+    StepKind.recall: 'Recall',
+    StepKind.listen: 'Listen',
+    StepKind.drill: 'Drill',
     StepKind.announce: '',
   };
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       children: [
+        Text(
+          ride.speechOn
+              ? '🎤 Speech check on: the app listens after the tick'
+              : 'Speech check off: nobody listens – grade yourself with the buttons',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 4),
         ValueListenableBuilder<Step?>(
           valueListenable: ride.current,
           builder: (context, step, _) {
             final row = step?.row;
             final drill = step?.drill;
-            if (step != null && drill != null) {
-              return SizedBox(
-                height: 56,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(_labels[step.kind]!, style: Theme.of(context).textTheme.labelLarge),
-                    Text('${drill.baseNl}  →  ${drill.cueNl}',
-                        style: Theme.of(context).textTheme.titleMedium),
-                  ],
-                ),
-              );
-            }
-            if (step == null || row == null) return const SizedBox(height: 56);
+            final (title, prompt) = step == null
+                ? ('', '')
+                : drill != null
+                    ? (_labels[step.kind]!, '${drill.baseNl}  →  ${drill.cueNl}')
+                    : row != null
+                        // Only the Persian prompt: the Dutch answer stays a surprise.
+                        ? ('Les ${row.lesson} · ${_labels[step.kind]}', row.fa)
+                        : ('', '');
             return SizedBox(
-              height: 56,
+              height: 52,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Les ${row.lesson} · ${_labels[step.kind]}',
-                      style: Theme.of(context).textTheme.labelLarge),
-                  // Only the Persian prompt: the Dutch answer stays a surprise.
-                  Text(row.fa,
-                      textDirection: TextDirection.rtl,
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(title, style: theme.textTheme.labelLarge),
+                  Text(prompt,
+                      textDirection: row != null ? TextDirection.rtl : null,
+                      style: theme.textTheme.titleMedium),
                 ],
               ),
             );
           },
         ),
-        const SizedBox(height: 8),
+        // What to do right now.
+        ValueListenableBuilder<String>(
+          valueListenable: ride.phase,
+          builder: (context, phase, _) {
+            final yourTurn = phase.startsWith('Your turn') || phase.startsWith('Listening');
+            return Container(
+              width: double.infinity,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: yourTurn ? theme.colorScheme.primaryContainer : null,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(phase,
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: yourTurn ? FontWeight.bold : null)),
+            );
+          },
+        ),
+        // What the last press did.
+        ValueListenableBuilder<(String, DateTime)?>(
+          valueListenable: ride.lastAction,
+          builder: (context, last, _) => SizedBox(
+            height: 24,
+            child: Text(last?.$1 ?? 'Headset: 1× pause · 2× easy · 3× again',
+                style: theme.textTheme.bodySmall),
+          ),
+        ),
+        const SizedBox(height: 4),
         StreamBuilder<PlaybackState>(
           stream: ride.playbackState,
           builder: (context, snap) {
             final playing = snap.data?.playing ?? true;
             return Row(
               children: [
-                _big(context, Icons.replay, 'Wrong', Colors.red.shade400, ride.skipToPrevious),
+                _big(context, Icons.replay, 'Again (3×)', Colors.red.shade400, ride.skipToPrevious),
                 const SizedBox(width: 8),
                 _big(context, playing ? Icons.pause : Icons.play_arrow,
-                    playing ? 'Pause' : 'Resume', null, playing ? ride.pause : ride.play),
+                    playing ? 'Pause (1×)' : 'Resume (1×)', null, playing ? ride.pause : ride.play),
                 const SizedBox(width: 8),
-                _big(context, Icons.check, 'Easy', Colors.green.shade600, ride.skipToNext),
+                _big(context, Icons.check, 'Easy (2×)', Colors.green.shade600, ride.skipToNext),
               ],
             );
           },

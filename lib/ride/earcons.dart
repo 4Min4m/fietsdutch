@@ -12,7 +12,33 @@ enum Earcon {
   almost,
   weak,
   // Phase 3: drill block.
-  drill;
+  drill,
+  // Soft tick: "your turn to speak" before a speaking pause.
+  turn;
 
   String get asset => 'assets/sounds/$name.wav';
+
+  /// Short Dutch word spoken (TTS) instead of the beep when its audio is on
+  /// the device; null: always the beep.
+  String? get spoken => switch (this) {
+        pause => 'Pauze',
+        resume => 'Verder',
+        easy => 'Makkelijk',
+        again => 'Nog een keer',
+        lesson => 'Nieuwe zinnen',
+        review => 'Herhaling',
+        weak => 'Moeilijke zinnen',
+        drill => 'Oefening',
+        end => 'Einde',
+        correct => 'Goed',
+        almost => 'Bijna',
+        turn => null,
+      };
 }
+
+/// All spoken cue texts, with "Les N" for [lessonNumbers].
+List<String> cueTexts(Iterable<int> lessonNumbers) => [
+      for (final e in Earcon.values)
+        if (e.spoken != null) e.spoken!,
+      for (final n in lessonNumbers) 'Les $n',
+    ];

@@ -13,6 +13,9 @@ Duration computePause(Duration nl, {double multiplier = 1.0}) {
 /// Short fixed gap between FA and NL in a Learn step.
 const learnGap = Duration(milliseconds: 600);
 
+/// Silence before every item, so items never run into each other.
+const stepGap = Duration(milliseconds: 800);
+
 /// Listen steps end with the FA answer; this short window lets a press
 /// still grade the item.
 const listenGradingWindow = Duration(milliseconds: 1500);
@@ -105,41 +108,59 @@ class Step {
 
   String? get cardKeyOrNull => dir == null ? null : cardKey(itemId!, dir!);
 
-  List<Segment> get segments => switch (kind) {
-        // FA → gap → NL → pause (shadow) → NL → pause (shadow)
+  List<Segment> get segments => [for (final (seg, _) in _plan) seg];
+
+  /// What the rider should be doing during each segment (shown on screen);
+  /// null keeps the previous label.
+  List<String?> get phases => [for (final (_, label) in _plan) label];
+
+  static const _turn = EarconSeg(Earcon.turn);
+
+  List<(Segment, String?)> get _plan => switch (kind) {
+        // gap → FA → gap → NL → tick, pause (shadow) → NL → tick, pause (shadow)
         StepKind.learn => const [
-            ClipSeg(AudioLang.fa),
-            GapSeg(learnGap),
-            ClipSeg(AudioLang.nl),
-            PauseSeg(),
-            ClipSeg(AudioLang.nl),
-            PauseSeg(),
+            (GapSeg(stepGap), 'New sentence'),
+            (ClipSeg(AudioLang.fa), 'Persian meaning'),
+            (GapSeg(learnGap), null),
+            (ClipSeg(AudioLang.nl), 'Listen: Dutch'),
+            (_turn, 'Your turn: repeat it'),
+            (PauseSeg(), null),
+            (ClipSeg(AudioLang.nl), 'Listen again'),
+            (_turn, 'Your turn: repeat it'),
+            (PauseSeg(), null),
           ],
-        // FA → pause (say it) → NL → pause (repeat = grading window)
+        // gap → FA → tick, pause (say it) → NL → tick, pause (repeat)
         StepKind.recall => const [
-            ClipSeg(AudioLang.fa),
-            PauseSeg(),
-            ClipSeg(AudioLang.nl),
-            PauseSeg(),
+            (GapSeg(stepGap), 'Recall'),
+            (ClipSeg(AudioLang.fa), 'Persian: how do you say it?'),
+            (_turn, 'Your turn: say it in Dutch'),
+            (PauseSeg(), null),
+            (ClipSeg(AudioLang.nl), 'Correct answer'),
+            (_turn, 'Your turn: repeat it'),
+            (PauseSeg(), null),
           ],
-        // NL → pause (think of meaning) → FA → short grading window
+        // gap → NL → pause (think of meaning) → FA → short grading window
         StepKind.listen => const [
-            ClipSeg(AudioLang.nl),
-            PauseSeg(),
-            ClipSeg(AudioLang.fa),
-            GapSeg(listenGradingWindow),
+            (GapSeg(stepGap), 'Listen'),
+            (ClipSeg(AudioLang.nl), 'Dutch: what does it mean?'),
+            (PauseSeg(), 'Think of the meaning'),
+            (ClipSeg(AudioLang.fa), 'Meaning in Persian'),
+            (GapSeg(listenGradingWindow), null),
           ],
-        // NL base → gap → NL cue → pause (say the new sentence) → NL answer
-        // → pause (repeat = grading window). Pauses follow the answer length.
+        // gap → NL base → gap → NL cue → tick, pause (say the new sentence)
+        // → NL answer → tick, pause (repeat). Pauses follow the answer length.
         StepKind.drill => [
-            TtsSeg(drill!.baseNl),
-            const GapSeg(learnGap),
-            TtsSeg(drill!.cueNl),
-            const PauseSeg(),
-            TtsSeg(drill!.answerNl),
-            const PauseSeg(),
+            const (GapSeg(stepGap), 'Drill'),
+            (TtsSeg(drill!.baseNl), 'Base sentence'),
+            const (GapSeg(learnGap), null),
+            (TtsSeg(drill!.cueNl), 'Change word'),
+            const (_turn, 'Your turn: say the new sentence'),
+            const (PauseSeg(), null),
+            (TtsSeg(drill!.answerNl), 'Correct answer'),
+            const (_turn, 'Your turn: repeat it'),
+            const (PauseSeg(), null),
           ],
-        StepKind.announce => [EarconSeg(earcon!)],
+        StepKind.announce => [(EarconSeg(earcon!), say ?? earcon!.spoken ?? earcon!.name)],
       };
 
   @override
