@@ -59,7 +59,7 @@ jobs:
       - run: flutter test
       # Each build gets its own version (1.0.<run number>), so Android and
       # update checkers such as Obtainium see a newer version every time.
-      - run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+      - run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=APP_VERSION=1.0.${{ github.run_number }}
 
       - name: Rename APK
         run: mv build/app/outputs/flutter-apk/app-release.apk fietsdutch.apk
