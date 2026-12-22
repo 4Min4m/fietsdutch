@@ -12,10 +12,25 @@ String normalize(String s) => s
     .where((w) => w.isNotEmpty)
     .join(' ');
 
+/// Words a Persian prompt cannot tell apart ("او" = he/she, "شما" = u/jullie,
+/// "ش" = his/her): saying either one is right.
+const _sameInPersian = {
+  'zij': 'hij',
+  'ze': 'hij',
+  'haar': 'zijn',
+  'jullie': 'u',
+  'uw': 'u',
+};
+
+List<String> _words(String s) => [
+      for (final w in normalize(s).split(' '))
+        if (w.isNotEmpty) _sameInPersian[w] ?? w,
+    ];
+
 /// Word-level similarity in 0..1: 1 − editDistance / max(word counts).
 double similarity(String expected, String heard) {
-  final a = normalize(expected).split(' ').where((w) => w.isNotEmpty).toList();
-  final b = normalize(heard).split(' ').where((w) => w.isNotEmpty).toList();
+  final a = _words(expected);
+  final b = _words(heard);
   if (a.isEmpty || b.isEmpty) return 0;
   var prev = List<int>.generate(b.length + 1, (j) => j);
   for (var i = 1; i <= a.length; i++) {

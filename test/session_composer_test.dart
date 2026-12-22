@@ -33,13 +33,14 @@ SessionComposer composer({
   List<Drill> drills = const [],
   bool Function(Drill)? drillReady,
   int seed = 1,
+  DateTime Function()? clock,
 }) =>
     SessionComposer(
       lessons: lessons,
       cards: cards ?? {},
       isAvailable: available ?? (_) => true,
       newAllowance: newAllowance,
-      clock: () => now,
+      clock: clock ?? () => now,
       mistakes: mistakes,
       drills: drills,
       drillReady: drillReady,
@@ -59,11 +60,11 @@ void play(SessionComposer c, Step s, {Grade grade = Grade.good}) {
   }
   if (row == null) return;
   if (s.kind == StepKind.learn) {
-    for (final d in [CardDir.production, CardDir.recognition]) {
-      c.cards[cardKey(row.id, d)] ??= srs.newCard(row.id, d, now);
+    for (final card in srs.introduce(row.id, c.clock())) {
+      c.cards[card.key] ??= card;
     }
   } else {
-    c.cards[s.cardKeyOrNull!] = srs.review(c.cards[s.cardKeyOrNull!]!, grade, now);
+    c.cards[s.cardKeyOrNull!] = srs.review(c.cards[s.cardKeyOrNull!]!, grade, c.clock());
     c.onGraded(s, grade);
   }
 }
@@ -94,26 +95,37 @@ void main() {
     expect(c.newLeft, 0);
   });
 
-  test('daily allowance first; extra new rows only once nothing is due', () {
-    final c = composer(lessons: makeLessons(3), newAllowance: 5);
+  /// Plays [n] steps with Good, 10 s per step.
+  List<Step> ride(SessionComposer Function(DateTime Function() clock) make, int n) {
+    var t = now;
+    final c = make(() => t);
     final steps = <Step>[];
-    for (var i = 0; i < 200; i++) {
+    for (var i = 0; i < n; i++) {
       final s = c.next();
       if (s == null) break;
       steps.add(s);
       play(c, s);
+      t = t.add(const Duration(seconds: 10));
     }
-    final learnIdx = [
-      for (var i = 0; i < steps.length; i++)
-        if (steps[i].kind == StepKind.learn) i,
-    ];
-    expect(learnIdx.length, greaterThan(5)); // the ride keeps moving forward
-    // A partial last triplet still gets its Recall steps.
-    expect(steps.take(learnIdx[5]).where((s) => s.kind == StepKind.recall && s.row!.id == 'L1-4'),
-        isNotEmpty);
-    // The due Listen reviews of the first 5 rows come before any extra row.
-    final listens = steps.take(learnIdx[5]).where((s) => s.kind == StepKind.listen);
-    expect(listens.map((s) => s.row!.id).toSet(), {for (var i = 0; i < 5; i++) 'L1-$i'});
+    return steps;
+  }
+
+  test('a new sentence returns once in the ride (~10 min later); Listen waits a day', () {
+    final steps = ride((clock) => composer(lessons: makeLessons(10), clock: clock), 200);
+    for (final id in ['L1-0', 'L1-5', 'L1-11']) {
+      final kinds = steps.where((s) => s.row?.id == id).map((s) => s.kind).toList();
+      expect(kinds, [StepKind.learn, StepKind.recall, StepKind.recall], reason: id);
+    }
+    expect(steps.where((s) => s.kind == StepKind.listen), isEmpty);
+  });
+
+  test('past the daily allowance, new rows keep coming when nothing is due', () {
+    final steps = ride(
+        (clock) => composer(lessons: makeLessons(3), newAllowance: 5, clock: clock), 200);
+    expect(steps.where((s) => s.kind == StepKind.learn).length, greaterThan(5));
+    // A partial last triplet still gets its Recall steps right away.
+    final firstFive = steps.takeWhile((s) => s.row?.id != 'L1-5');
+    expect(firstFive.where((s) => s.kind == StepKind.recall && s.row!.id == 'L1-4'), isNotEmpty);
   });
 
   test('no new rows at all with an allowance of 0', () {
@@ -139,23 +151,34 @@ void main() {
     expect(learn.first.row!.id, 'L2-0');
   });
 
-  test('warm-up plays due reviews first, as Recall (production) and Listen (recognition)', () {
+  test('warm-up plays due reviews first, one card per sentence; the other direction later', () {
     final lessons = makeLessons(2);
     final cards = <String, SrsCard>{};
     for (final r in lessons[0].rows.take(4)) {
-      for (final d in CardDir.values) {
+      for (final d in [CardDir.production, CardDir.recognition]) {
         final card = srs.newCard(r.id, d, now.subtract(const Duration(days: 3)));
         cards[card.key] = card;
       }
     }
     final c = composer(lessons: lessons, cards: cards);
-    final steps = take(c, 9);
-    expect(steps.first.earcon, Earcon.review);
-    final reviews = steps.skip(1);
-    expect(reviews.where((s) => s.kind == StepKind.recall).length, 4);
-    expect(reviews.where((s) => s.kind == StepKind.listen).length, 4);
-    // Then new material.
-    expect(c.next()!.earcon, Earcon.lesson);
+    final warmup = take(c, 5);
+    for (final s in warmup) {
+      play(c, s);
+    }
+    expect(warmup.first.earcon, Earcon.review);
+    expect(warmup.skip(1).map((s) => s.row!.id).toSet().length, 4);
+    // Then new material (first step of the rest below).
+    // The 4 remaining cards come in a later review block.
+    final rest = <Step>[];
+    for (var i = 0; i < 40; i++) {
+      final s = c.next()!;
+      rest.add(s);
+      play(c, s);
+    }
+    final later = rest.where((s) => s.row?.lesson == 1 && s.row!.index < 4 && s.dir != null);
+    final keys = {...warmup.skip(1).map((s) => s.cardKeyOrNull), ...later.map((s) => s.cardKeyOrNull)};
+    expect(rest.first.earcon, Earcon.lesson);
+    expect(keys.length, 8);
   });
 
   test('warm-up is capped at about 10 minutes', () {
@@ -194,16 +217,38 @@ void main() {
     }
   });
 
-  test('after a new chunk, review plays only due cards (Listen of the new rows)', () {
-    final c = composer(lessons: makeLessons(2));
-    for (var i = 0; i < 13; i++) {
-      play(c, c.next()!);
+  test('review: due cards only, one per sentence', () {
+    final lessons = makeLessons(1);
+    final past = now.subtract(const Duration(days: 2));
+    final cards = <String, SrsCard>{
+      for (final r in lessons[0].rows.take(5))
+        for (final d in [CardDir.production, CardDir.recognition])
+          cardKey(r.id, d): srs.newCard(r.id, d, past),
+    };
+    final c = composer(lessons: lessons, cards: cards, newAllowance: 0);
+    final steps = take(c, 6);
+    expect(steps.first.earcon, Earcon.review);
+    final ids = steps.skip(1).map((s) => s.row!.id).toList();
+    expect(ids.toSet().length, 5); // no sentence twice in one block
+  });
+
+  test('a triple press (replayed at once) does not also come back a few steps later', () {
+    final c = composer(lessons: makeLessons(1));
+    c.next(); // chime
+    final steps = <Step>[];
+    Step? failed;
+    for (var i = 0; i < 12; i++) {
+      final s = c.next()!;
+      steps.add(s);
+      if (failed == null && s.kind == StepKind.recall) {
+        failed = s;
+        c.cards[s.cardKeyOrNull!] = srs.review(c.cards[s.cardKeyOrNull!]!, Grade.again, now);
+        c.onGraded(s, Grade.again, replayed: true);
+      } else {
+        play(c, s);
+      }
     }
-    final block = take(c, 7);
-    expect(block.first.earcon, Earcon.review);
-    // Recall cards were just graded Good: not due yet. Recognition cards are new.
-    expect(block.skip(1).map((s) => s.kind), everyElement(StepKind.listen));
-    expect(block.skip(1).map((s) => s.row!.id).toSet(), {for (var i = 0; i < 6; i++) 'L1-$i'});
+    expect(steps.where((s) => identical(s, failed)).length, 1);
   });
 
   test('session keeps going (extra practice) when nothing is due', () {

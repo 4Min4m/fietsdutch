@@ -114,12 +114,12 @@ default grade.
 A ride session is built from blocks and re-planned on the fly:
 
 1. Warm-up: due reviews (max ~10 min).
-2. New material: next lesson's 18 rows as Learn steps, in triplets, each triplet followed by Recall steps of that triplet.
-3. Interleaved review: due items + items from the new lesson again (Recall and Listen mixed).
+2. New material in chunks of 6 rows: Learn steps in triplets, each triplet followed by Recall steps of that triplet.
+3. Review: only cards that are due (one card per sentence per block). A new sentence's production card comes back once after ~10 min (FSRS learning step); its recognition card (Listen) waits until the next day.
 4. Drills (Phase 3) for unlocked lessons.
-5. Repeat 3–4 until time runs out; never more than `newPerDay` new rows (default 18 = 1 lesson).
+5. Repeat 2–4 until time runs out. Up to `newPerDay` new rows (default 18 = 1 lesson); past that, more new rows only when nothing is due (not when `newPerDay` is 0). Extra practice of known rows (10-min cooldown) only when no new rows are left.
 
-Grades feed the scheduler (section 5). An item graded Again is re-inserted 3–6 steps later in the same session.
+Grades feed the scheduler (section 5). An item graded Again by the speech check is re-inserted 3–6 steps later in the same session; a triple press replays it at once instead.
 
 #### Speech check (Phase 2)
 
