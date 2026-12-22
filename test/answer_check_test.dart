@@ -38,4 +38,11 @@ void main() {
     expect(verdictFor(0.59), Verdict.wrong);
     expect(verdictFor(0), Verdict.wrong);
   });
+
+  test('pronouns a Persian prompt cannot tell apart count as the same', () {
+    expect(similarity('Zij woont in Amsterdam.', 'hij woont in Amsterdam'), 1);
+    expect(similarity('Dat is haar moeder.', 'dat is zijn moeder'), 1);
+    expect(similarity('Waar wonen jullie?', 'waar wonen u'), 1);
+    expect(similarity('Hij woont in Amsterdam.', 'ik woon in Amsterdam'), lessThan(0.9));
+  });
 }

@@ -91,19 +91,21 @@ class SessionComposer {
     if (_queue.isEmpty) _refill();
     if (_queue.isEmpty) return null;
     final s = _queue.removeAt(0);
-    final key = s.cardKeyOrNull ?? (s.kind == StepKind.learn ? s.itemId : null);
-    if (key != null) {
-      _lastSeen[key] = clock();
-      _recent.add(key);
+    final key = s.cardKeyOrNull;
+    if (key != null) _lastSeen[key] = clock();
+    // Recent items (rows / drills, any direction) are not picked again soon.
+    final item = s.itemId;
+    if (item != null) {
+      _recent.add(item);
       if (_recent.length > _recentWindow) _recent.removeAt(0);
     }
     return s;
   }
 
   /// Called after a Recall/Listen/Drill step was graded. Again → the same step
-  /// returns 3–6 steps later.
-  void onGraded(Step step, Grade grade) {
-    if (grade != Grade.again || step.dir == null) return;
+  /// returns 3–6 steps later, unless it was [replayed] at once (triple press).
+  void onGraded(Step step, Grade grade, {bool replayed = false}) {
+    if (grade != Grade.again || step.dir == null || replayed) return;
     final pos = min(3 + _rnd.nextInt(4), _queue.length);
     _queue.insert(pos, step);
   }
@@ -176,8 +178,10 @@ class SessionComposer {
     final due = cards.values.where((c) => c.isDue(now) && _playable(c)).toList()
       ..sort((a, b) => a.due.compareTo(b.due));
     final steps = <Step>[];
+    final rows = <String>{};
     var budget = Duration.zero;
     for (final c in due) {
+      if (!rows.add(c.rowId)) continue; // one card per sentence per block
       final est = c.dir == CardDir.recognition ? _estListen : _estRecall;
       if (budget + est > warmupBudget) break;
       budget += est;
@@ -195,8 +199,8 @@ class SessionComposer {
         .where((e) =>
             e.value >= weakMinMistakes &&
             !queued.contains(e.key) &&
-            !_recent.contains(e.key) &&
             cards[e.key] != null &&
+            !_recent.contains(cards[e.key]!.rowId) &&
             _playable(cards[e.key]!))
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -238,16 +242,24 @@ class SessionComposer {
     return steps;
   }
 
-  /// Cards that are due, oldest first.
+  /// Cards that are due, oldest first; one card per sentence.
   List<Step> _interleaved() {
     final now = clock();
-    final queued = _queue.map((s) => s.cardKeyOrNull).toSet();
+    final queued = _queue.map((s) => s.itemId).toSet();
     final due = cards.values
         .where((c) =>
-            c.isDue(now) && !queued.contains(c.key) && !_recent.contains(c.key) && _playable(c))
+            c.isDue(now) &&
+            !queued.contains(c.rowId) &&
+            !_recent.contains(c.rowId) &&
+            _playable(c))
         .toList()
       ..sort((a, b) => a.due.compareTo(b.due));
-    final steps = [for (final c in due.take(interleavedSize)) _stepFor(c)!]..shuffle(_rnd);
+    final rows = <String>{};
+    final steps = [
+      for (final c in due)
+        if (rows.add(c.rowId)) _stepFor(c)!,
+    ].take(interleavedSize).toList()
+      ..shuffle(_rnd);
     if (steps.isEmpty) return steps;
     return [const Step.announce(Earcon.review), ...steps];
   }
@@ -260,11 +272,11 @@ class SessionComposer {
       return seen == null || now.difference(seen) >= cooldown;
     }
 
-    final queued = _queue.map((s) => s.cardKeyOrNull).toSet();
+    final queued = _queue.map((s) => s.itemId).toSet();
     final pool = cards.values
         .where((c) =>
-            !queued.contains(c.key) &&
-            !_recent.contains(c.key) &&
+            !queued.contains(c.rowId) &&
+            !_recent.contains(c.rowId) &&
             (!useCooldown || rested(c)) &&
             _playable(c))
         .toList()
@@ -296,7 +308,7 @@ class SessionComposer {
         if (c.dir == CardDir.drill &&
             c.isDue(now) &&
             !queued.contains(c.key) &&
-            !_recent.contains(c.key) &&
+            !_recent.contains(c.rowId) &&
             _playable(c))
           c,
     ]..sort((a, b) => a.due.compareTo(b.due));

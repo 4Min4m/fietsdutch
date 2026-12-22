@@ -72,7 +72,7 @@ class SpeechCheck {
         listenOptions: SpeechListenOptions(
           localeId: _locale,
           listenFor: max,
-          pauseFor: const Duration(milliseconds: 1500),
+          pauseFor: const Duration(milliseconds: 2500),
           partialResults: true,
           cancelOnError: true,
           listenMode: ListenMode.dictation,

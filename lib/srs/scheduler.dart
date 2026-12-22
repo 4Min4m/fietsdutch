@@ -76,13 +76,24 @@ class SrsScheduler {
 
   final fsrs.Scheduler _s;
 
-  /// A fresh card that is due immediately.
-  SrsCard newCard(String rowId, CardDir dir, DateTime now) => SrsCard(
+  /// A fresh card, due immediately unless [due] is given.
+  SrsCard newCard(String rowId, CardDir dir, DateTime now, {DateTime? due}) => SrsCard(
         rowId: rowId,
         dir: dir,
         introducedAt: now.toUtc(),
-        card: fsrs.Card(cardId: 0, due: now.toUtc()),
+        card: fsrs.Card(cardId: 0, due: (due ?? now).toUtc()),
       );
+
+  /// The two cards a Learn step creates. Production is practised right away
+  /// (Recall after the triplet, then FSRS's learning steps); recognition
+  /// (Listen) waits until the next day, so a new sentence does not come back
+  /// over and over in the same ride.
+  List<SrsCard> introduce(String rowId, DateTime now) => [
+        newCard(rowId, CardDir.production, now),
+        newCard(rowId, CardDir.recognition, now, due: now.add(recognitionDelay)),
+      ];
+
+  static const recognitionDelay = Duration(hours: 20);
 
   SrsCard review(SrsCard c, Grade grade, DateTime now) {
     final r = _s.reviewCard(c.card, _rating(grade), reviewDateTime: now.toUtc());

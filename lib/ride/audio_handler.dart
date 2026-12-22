@@ -198,8 +198,29 @@ class RideHandler extends BaseAudioHandler {
         segments.take(listenAt).map(source).toList(), token, phases.take(listenAt).toList());
     if (!identical(token, _token)) return;
     phase.value = 'Listening… say it in Dutch';
-    final heard = await speech.listen(pause + const Duration(seconds: 1));
+    // Give time to start speaking. Android's recognizer may stop early on
+    // silence: then listen once more while time is left.
+    final window = Duration(milliseconds: max(pause.inMilliseconds, 4000) + 2000);
+    final clock = Stopwatch()..start();
+    var heard = await speech.listen(window);
+    if (heard.isEmpty && identical(token, _token) && window - clock.elapsed > const Duration(seconds: 2)) {
+      heard = await speech.listen(window - clock.elapsed);
+    }
     if (!identical(token, _token)) return;
+    if (heard.isEmpty) {
+      // Nothing recognised: no grade from the mic (the rider's presses still
+      // count); keep the rest of the speaking pause, then the answer.
+      phase.value = 'Nothing heard – not graded';
+      final left = pause - clock.elapsed;
+      await _playSources([
+        if (left > Duration.zero) SilenceAudioSource(duration: left),
+        ...segments.skip(listenAt + 1).map(source),
+      ], token, [
+        if (left > Duration.zero) null,
+        ...phases.skip(listenAt + 1),
+      ]);
+      return;
+    }
     final score = expected.map((e) => bestSimilarity(e, heard)).reduce(max);
     final verdict = verdictFor(score);
     run
@@ -251,17 +272,17 @@ class RideHandler extends BaseAudioHandler {
   }
 
   /// Applies [grade] to a finished or pressed step (Learn: creates the cards).
-  Future<void> _complete(_Run run, Grade grade) async {
+  /// [replayed]: the item is played again right now (triple press), so the
+  /// composer need not bring it back a few steps later as well.
+  Future<void> _complete(_Run run, Grade grade, {bool replayed = false}) async {
     final step = run.step;
     final id = step.itemId;
     if (id == null) return;
     final now = DateTime.now();
     if (step.kind == StepKind.learn) {
-      final row = step.row!;
-      for (final dir in [CardDir.production, CardDir.recognition]) {
-        final key = cardKey(row.id, dir);
-        if (_cards.containsKey(key)) continue;
-        final c = _cards[key] = srs.newCard(row.id, dir, now);
+      for (final c in srs.introduce(step.row!.id, now)) {
+        if (_cards.containsKey(c.key)) continue;
+        _cards[c.key] = c;
         await db.saveCard(c);
       }
       return;
@@ -271,7 +292,7 @@ class RideHandler extends BaseAudioHandler {
     final key = step.cardKeyOrNull!;
     final card = srs.review(_cards[key] ?? srs.newCard(id, step.dir!, now), grade, now);
     _cards[key] = card;
-    _composer?.onGraded(step, grade);
+    _composer?.onGraded(step, grade, replayed: replayed);
     await db.saveCard(card);
     await db.logReview(key, grade, now, heard: run.heard, score: run.score);
   }
@@ -380,7 +401,7 @@ class RideHandler extends BaseAudioHandler {
     if (!_running || _paused || run == null) return;
     _earcon(Earcon.again, '✗ Again – replaying now, comes back soon');
     _interrupt(); // the loop replays _current
-    await _complete(run, Grade.again);
+    await _complete(run, Grade.again, replayed: true);
   }
 
   @override
