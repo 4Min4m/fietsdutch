@@ -1,8 +1,10 @@
 package nl.fietsdutch.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -12,6 +14,18 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
+    private var bluetoothResult: MethodChannel.Result? = null
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == BLUETOOTH_REQUEST) {
+            bluetoothResult?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            bluetoothResult = null
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fietsdutch/battery")
@@ -50,8 +64,26 @@ class MainActivity : AudioServiceActivity() {
                         stopService(intent)
                         result.success(null)
                     }
+                    // The speech recognizer uses a Bluetooth headset's mic
+                    // only with this permission (Android 12+).
+                    "requestBluetooth" -> {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
+                                PackageManager.PERMISSION_GRANTED
+                        ) {
+                            result.success(true)
+                        } else {
+                            bluetoothResult?.success(false)
+                            bluetoothResult = result
+                            requestPermissions(
+                                arrayOf(Manifest.permission.BLUETOOTH_CONNECT), BLUETOOTH_REQUEST
+                            )
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
 }
+
+private const val BLUETOOTH_REQUEST = 4711

@@ -22,6 +22,12 @@ class SpeechCheck {
   /// recognition is not available or the permission was refused.
   Future<bool> init() async {
     try {
+      // Before initialize: the recognizer checks it there (Bluetooth mic).
+      await _mic.invokeMethod<bool>('requestBluetooth');
+    } catch (e) {
+      debugPrint('SpeechCheck: Bluetooth permission: $e');
+    }
+    try {
       if (!await _stt.initialize(onError: (_) => _finish(), onStatus: _onStatus)) return false;
       final locales = await _stt.locales();
       _locale = locales

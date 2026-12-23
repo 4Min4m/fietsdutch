@@ -47,6 +47,7 @@ class RideHandler extends BaseAudioHandler {
   }) : srs = srs ?? SrsScheduler() {
     _clicks = ClickCounter(_onClicks);
     playbackState.add(PlaybackState());
+    _player.playerStateStream.listen(_watchStall);
     _player.currentIndexStream.listen((i) {
       final label = i == null || i >= _labels.length ? null : _labels[i];
       if (label != null) phase.value = label;
@@ -206,6 +207,7 @@ class RideHandler extends BaseAudioHandler {
     if (heard.isEmpty && identical(token, _token) && window - clock.elapsed > const Duration(seconds: 2)) {
       heard = await speech.listen(window - clock.elapsed);
     }
+    _micEndedAt = DateTime.now();
     if (!identical(token, _token)) return;
     if (heard.isEmpty) {
       // Nothing recognised: no grade from the mic (the rider's presses still
@@ -262,6 +264,32 @@ class RideHandler extends BaseAudioHandler {
     unawaited(_player.play());
     await _player.processingStateStream.firstWhere(
         (s) => s == ProcessingState.completed || s == ProcessingState.idle);
+  }
+
+  /// When the microphone last stopped (speech check).
+  DateTime? _micEndedAt;
+
+  /// The recognizer (and a Bluetooth headset switching between call and
+  /// music mode) takes audio focus; when it gives it back late, the player
+  /// can stay paused and the ride hangs. Shortly after listening, resume a
+  /// player that stopped on its own.
+  void _watchStall(PlayerState s) {
+    bool stalled() =>
+        _running &&
+        !_paused &&
+        _token != null &&
+        !_player.playing &&
+        _player.processingState == ProcessingState.ready;
+    final mic = _micEndedAt;
+    if (mic == null || DateTime.now().difference(mic) > const Duration(seconds: 15)) return;
+    if (!stalled()) return;
+    final token = _token;
+    Future<void>.delayed(const Duration(milliseconds: 800), () {
+      if (identical(token, _token) && stalled()) {
+        debugPrint('Ride: player stalled after the mic, resuming');
+        unawaited(_player.play());
+      }
+    });
   }
 
   Future<Duration> _duration(String path) async {
