@@ -461,8 +461,11 @@ class RideHandler extends BaseAudioHandler {
     final left = _length - _active.elapsed;
     mediaItem.add(MediaItem(
       id: step.itemId ?? step.kind.name,
+      // New sentences show their Dutch spelling, also on the lock screen.
       title: row != null
-          ? 'Les ${row.lesson} · ${step.kind.name}'
+          ? step.kind == StepKind.learn
+              ? row.nl
+              : 'Les ${row.lesson} · ${step.kind.name}'
           : step.drill != null
               ? 'Drill · les ${step.drill!.unlockAfterLesson}'
               : 'FietsDutch',

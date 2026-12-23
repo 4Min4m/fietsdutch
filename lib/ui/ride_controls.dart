@@ -43,18 +43,27 @@ class RideControls extends StatelessWidget {
                 : drill != null
                     ? (_labels[step.kind]!, '${drill.baseNl}  →  ${drill.cueNl}')
                     : row != null
-                        // Only the Persian prompt: the Dutch answer stays a surprise.
                         ? ('Les ${row.lesson} · ${_labels[step.kind]}', row.fa)
                         : ('', '');
+            // New sentences: show the Dutch spelling (Persian below). Other
+            // steps: only the prompt, so the answer stays a surprise.
+            final learn = step?.kind == StepKind.learn && row != null;
             return SizedBox(
-              height: 52,
+              height: 76,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(title, style: theme.textTheme.labelLarge),
-                  Text(prompt,
-                      textDirection: row != null ? TextDirection.rtl : null,
-                      style: theme.textTheme.titleMedium),
+                  if (learn) ...[
+                    Text(row.nl,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(row.fa, textDirection: TextDirection.rtl, style: theme.textTheme.bodySmall),
+                  ] else
+                    Text(prompt,
+                        textAlign: TextAlign.center,
+                        textDirection: row != null ? TextDirection.rtl : null,
+                        style: theme.textTheme.titleMedium),
                 ],
               ),
             );
