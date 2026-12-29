@@ -10,6 +10,7 @@ class Settings {
     this.sessionMinutes = 60,
     this.batteryAsked = false,
     this.speechCheck = false,
+    this.headsetMic = true,
   });
 
   final double pauseMultiplier;
@@ -23,12 +24,17 @@ class Settings {
   /// Listen to the answer in Recall steps and grade it (Phase 2).
   final bool speechCheck;
 
+  /// Speech check through a Bluetooth headset's microphone (else the
+  /// phone's own microphone).
+  final bool headsetMic;
+
   Settings copyWith({
     double? pauseMultiplier,
     int? newPerDay,
     int? sessionMinutes,
     bool? batteryAsked,
     bool? speechCheck,
+    bool? headsetMic,
   }) =>
       Settings(
         pauseMultiplier: pauseMultiplier ?? this.pauseMultiplier,
@@ -36,6 +42,7 @@ class Settings {
         sessionMinutes: sessionMinutes ?? this.sessionMinutes,
         batteryAsked: batteryAsked ?? this.batteryAsked,
         speechCheck: speechCheck ?? this.speechCheck,
+        headsetMic: headsetMic ?? this.headsetMic,
       );
 }
 
@@ -134,6 +141,7 @@ class AppDb {
       sessionMinutes: int.tryParse(m['sessionMinutes'] ?? '') ?? d.sessionMinutes,
       batteryAsked: m['batteryAsked'] == 'true',
       speechCheck: m['speechCheck'] == 'true',
+      headsetMic: m['headsetMic'] != 'false',
     );
   }
 
@@ -144,6 +152,7 @@ class AppDb {
           'sessionMinutes': '${s.sessionMinutes}',
           'batteryAsked': '${s.batteryAsked}',
           'speechCheck': '${s.speechCheck}',
+          'headsetMic': '${s.headsetMic}',
         }.entries) {
           await t.insert('settings', {'key': e.key, 'value': e.value},
               conflictAlgorithm: ConflictAlgorithm.replace);

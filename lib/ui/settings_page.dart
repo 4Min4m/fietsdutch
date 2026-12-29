@@ -38,6 +38,27 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     }
   }
 
+  String? _micTest;
+
+  /// Listens once (like a Recall step) and shows what was heard or the
+  /// recognizer's error code.
+  Future<void> _testMic() async {
+    final speech = SpeechCheck(bluetooth: _s.headsetMic);
+    setState(() => _micTest = 'Starting…');
+    if (!await speech.init()) {
+      setState(() => _micTest = 'Speech recognition is not available.');
+      return;
+    }
+    setState(() => _micTest = 'Listening… say something in Dutch');
+    final heard = await speech.listen(const Duration(seconds: 6));
+    if (!mounted) return;
+    setState(() => _micTest = heard.isNotEmpty
+        ? 'Heard: "${heard.first}"'
+        : speech.lastError != null
+            ? 'Error: ${speech.lastError}'
+            : 'Nothing heard.');
+  }
+
   void _set(Settings s) {
     setState(() => _s = s);
     widget.db.saveSettings(s);
@@ -82,7 +103,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
                 'Buttons still override.'),
             value: _s.speechCheck,
             onChanged: (on) async {
-              if (on && !await SpeechCheck().init()) {
+              if (on && !await SpeechCheck(bluetooth: _s.headsetMic).init()) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                       content: Text('Speech recognition is not available or the '
@@ -93,6 +114,23 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
               _set(_s.copyWith(speechCheck: on));
             },
           ),
+          if (_s.speechCheck) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Use the Bluetooth headset microphone'),
+              subtitle: const Text('Off: the phone\'s own microphone. '
+                  'A change takes effect after restarting the app.'),
+              value: _s.headsetMic,
+              onChanged: (on) => _set(_s.copyWith(headsetMic: on)),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.mic),
+              title: const Text('Test the microphone'),
+              subtitle: Text(_micTest ?? 'Tap, then say a Dutch sentence.'),
+              onTap: _testMic,
+            ),
+          ],
           const Divider(height: 32),
           FutureBuilder<bool>(
             future: _battery,
