@@ -183,7 +183,7 @@ class _HomePageState extends State<HomePage> {
     // The microphone service must be started while the app is on screen.
     SpeechCheck? speech;
     if (_settings.speechCheck) {
-      speech = SpeechCheck();
+      speech = SpeechCheck(bluetooth: _settings.headsetMic);
       if (!await speech.start()) {
         speech = null;
         if (mounted) {

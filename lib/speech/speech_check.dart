@@ -10,8 +10,22 @@ import 'package:speech_to_text/speech_to_text.dart';
 /// foreground service of type "microphone" runs (MicService.kt), which has
 /// to be started while the app is on screen: [start] does that.
 class SpeechCheck {
+  /// [bluetooth]: record through a Bluetooth headset's mic. Android's
+  /// recognizer is set up once per app run, so a change takes effect after
+  /// the app is restarted.
+  SpeechCheck({this.bluetooth = true});
+
+  final bool bluetooth;
   final _stt = SpeechToText();
   static const _mic = MethodChannel('fietsdutch/mic');
+
+  /// SpeechToText is a singleton that keeps the callbacks of its first
+  /// initialize: they go to the instance that is listening now.
+  static SpeechCheck? _active;
+
+  /// The recognizer's error code of the last listen (e.g. error_audio_error),
+  /// or null.
+  String? lastError;
 
   String? _locale;
   Completer<List<String>>? _pending;
@@ -21,14 +35,22 @@ class SpeechCheck {
   /// Asks for the microphone permission if needed. False when speech
   /// recognition is not available or the permission was refused.
   Future<bool> init() async {
-    try {
-      // Before initialize: the recognizer checks it there (Bluetooth mic).
-      await _mic.invokeMethod<bool>('requestBluetooth');
-    } catch (e) {
-      debugPrint('SpeechCheck: Bluetooth permission: $e');
+    if (bluetooth) {
+      try {
+        // Before initialize: the recognizer checks it there (Bluetooth mic).
+        await _mic.invokeMethod<bool>('requestBluetooth');
+      } catch (e) {
+        debugPrint('SpeechCheck: Bluetooth permission: $e');
+      }
     }
     try {
-      if (!await _stt.initialize(onError: (_) => _finish(), onStatus: _onStatus)) return false;
+      if (!await _stt.initialize(
+        onError: (e) => _active?._onError(e.errorMsg),
+        onStatus: (s) => _active?._onStatus(s),
+        options: [if (!bluetooth) SpeechToText.androidNoBluetooth],
+      )) {
+        return false;
+      }
       final locales = await _stt.locales();
       _locale = locales
               .map((l) => l.localeId)
@@ -66,6 +88,8 @@ class SpeechCheck {
   /// (empty when nothing was heard).
   Future<List<String>> listen(Duration max) async {
     _finish();
+    _active = this;
+    lastError = null;
     final c = _pending = Completer<List<String>>();
     _heard = const [];
     _timeout = Timer(max + const Duration(seconds: 2), _finish);
@@ -86,6 +110,7 @@ class SpeechCheck {
       );
     } catch (e) {
       debugPrint('SpeechCheck.listen: $e');
+      lastError = '$e';
       _finish();
     }
     return c.future;
@@ -94,6 +119,12 @@ class SpeechCheck {
   /// Stops listening at once (a headset press interrupted the step).
   void cancel() {
     if (_stt.isListening) unawaited(_stt.cancel());
+    _finish();
+  }
+
+  void _onError(String code) {
+    debugPrint('SpeechCheck: $code');
+    lastError = code;
     _finish();
   }
 

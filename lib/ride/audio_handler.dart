@@ -204,15 +204,18 @@ class RideHandler extends BaseAudioHandler {
     final window = Duration(milliseconds: max(pause.inMilliseconds, 4000) + 2000);
     final clock = Stopwatch()..start();
     var heard = await speech.listen(window);
-    if (heard.isEmpty && identical(token, _token) && window - clock.elapsed > const Duration(seconds: 2)) {
-      heard = await speech.listen(window - clock.elapsed);
+    if (heard.isEmpty && identical(token, _token) && window - clock.elapsed > const Duration(seconds: 3)) {
+      // A recognizer that fails at once is often just not ready yet.
+      if (speech.lastError != null) await Future<void>.delayed(const Duration(milliseconds: 800));
+      if (identical(token, _token)) heard = await speech.listen(window - clock.elapsed);
     }
     _micEndedAt = DateTime.now();
     if (!identical(token, _token)) return;
     if (heard.isEmpty) {
       // Nothing recognised: no grade from the mic (the rider's presses still
       // count); keep the rest of the speaking pause, then the answer.
-      phase.value = 'Nothing heard – not graded';
+      final error = speech.lastError;
+      phase.value = error == null ? 'Nothing heard – not graded' : 'Mic error ($error) – not graded';
       final left = pause - clock.elapsed;
       await _playSources([
         if (left > Duration.zero) SilenceAudioSource(duration: left),
